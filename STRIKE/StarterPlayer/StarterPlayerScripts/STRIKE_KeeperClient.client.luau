@@ -1,0 +1,647 @@
+
+-- STRIKE | ROLE CONTROLS AND ELITE GOALKEEPING
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local CAS = game:GetService("ContextActionService")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+
+local player = Players.LocalPlayer
+
+local remote = RS:WaitForChild("STRIKE_Actions")
+
+local playerGui = player:WaitForChild("PlayerGui")
+
+local existing = playerGui:FindFirstChild(
+	"STRIKE_ControlHelp"
+)
+
+if existing then
+	existing:Destroy()
+end
+
+--------------------------------------------------
+-- STYLE
+--------------------------------------------------
+
+local C = {
+
+	Dark = Color3.fromRGB(19, 24, 34),
+
+	Key = Color3.fromRGB(51, 61, 79),
+
+	White = Color3.fromRGB(245, 247, 250),
+
+	Muted = Color3.fromRGB(175, 186, 205),
+
+	Blue = Color3.fromRGB(105, 159, 255),
+
+	Gold = Color3.fromRGB(255, 209, 91)
+}
+
+local gui = Instance.new("ScreenGui")
+
+gui.Name = "STRIKE_ControlHelp"
+
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+
+gui.DisplayOrder = 24
+gui.Parent = playerGui
+
+local function rounded(parent, radius)
+
+	local corner = Instance.new("UICorner")
+
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+local function makeLabel(parent, text, size, color)
+
+	local label = Instance.new("TextLabel")
+
+	label.BackgroundTransparency = 1
+
+	label.Text = text
+	label.TextColor3 = color or C.White
+
+	label.TextSize = size
+	label.Font = Enum.Font.GothamMedium
+
+	label.Parent = parent
+
+	return label
+end
+
+--------------------------------------------------
+-- COMPACT HELP BAR
+--------------------------------------------------
+
+local panel = Instance.new("Frame")
+
+panel.Name = "HelpBar"
+
+panel.AnchorPoint = Vector2.new(0.5, 1)
+
+panel.Position = UDim2.new(
+	0.5, 0,
+	1, -18
+)
+
+panel.Size = UDim2.new(
+	0.90, 0,
+	0, 70
+)
+
+panel.BackgroundColor3 = C.Dark
+panel.BackgroundTransparency = 0.12
+panel.BorderSizePixel = 0
+
+panel.Parent = gui
+
+rounded(panel, 10)
+
+local limit = Instance.new("UISizeConstraint")
+
+limit.MaxSize = Vector2.new(880, 86)
+limit.Parent = panel
+
+local stroke = Instance.new("UIStroke")
+
+stroke.Color = Color3.fromRGB(75, 87, 107)
+stroke.Transparency = 0.60
+stroke.Parent = panel
+
+local title = makeLabel(
+
+	panel,
+
+	"OUTFIELD CONTROLS",
+
+	10,
+
+	C.Blue
+)
+
+title.Position = UDim2.fromOffset(12, 6)
+
+title.Size = UDim2.new(
+	1, -24,
+	0, 15
+)
+
+title.TextXAlignment =
+	Enum.TextXAlignment.Left
+
+local content = Instance.new("Frame")
+
+content.BackgroundTransparency = 1
+
+content.Position = UDim2.fromOffset(8, 26)
+
+content.Size = UDim2.new(
+	1, -16,
+	1, -30
+)
+
+content.Parent = panel
+
+local grid = Instance.new("UIGridLayout")
+
+grid.CellPadding = UDim2.fromOffset(4, 4)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+
+grid.FillDirection =
+	Enum.FillDirection.Horizontal
+
+grid.HorizontalAlignment =
+	Enum.HorizontalAlignment.Center
+
+grid.VerticalAlignment =
+	Enum.VerticalAlignment.Center
+
+grid.Parent = content
+
+local outfieldControls = {
+
+	{"LMB", "Shoot"},
+	{"Q/E", "Curl"},
+	{"F", "Tackle"},
+	{"R", "Header"},
+	{"Z", "Skill"},
+	{"SHIFT", "Sprint"},
+	{"SPACE", "Jump"},
+	{"B", "Style"},
+	{"N", "Role"}
+}
+
+local keeperControls = {
+
+	{"CTRL Q/E", "High dive"},
+	{"CTRL A/D", "Mid dive"},
+	{"CTRL Z/C", "Low dive"},
+	{"G", "Assisted"},
+	{"LMB", "Distribute"},
+	{"Q/E", "Curl"},
+	{"SHIFT", "Sprint"},
+	{"B", "Style"},
+	{"N", "Role"}
+}
+
+--------------------------------------------------
+-- GENERATE KEY HINTS
+--------------------------------------------------
+
+local function addHint(key, description, order)
+
+	local hint = Instance.new("Frame")
+
+	hint.BackgroundTransparency = 1
+	hint.LayoutOrder = order
+	hint.Parent = content
+
+	local keyLabel = makeLabel(
+		hint,
+		key,
+		10,
+		C.White
+	)
+
+	keyLabel.BackgroundTransparency = 0
+	keyLabel.BackgroundColor3 = C.Key
+	keyLabel.Size = UDim2.new(0.42, 0, 0.9, 0)
+
+	keyLabel.Position = UDim2.fromScale(
+		0, 0.05
+	)
+
+	rounded(keyLabel, 4)
+
+	local name = makeLabel(
+		hint,
+		description,
+		11,
+		C.Muted
+	)
+
+	name.Position = UDim2.fromScale(
+		0.46, 0
+	)
+
+	name.Size = UDim2.fromScale(
+		0.54, 1
+	)
+
+	name.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	name.TextScaled = true
+
+	local fontLimit = Instance.new(
+		"UITextSizeConstraint"
+	)
+
+	fontLimit.MinTextSize = 8
+	fontLimit.MaxTextSize = 11
+
+	fontLimit.Parent = name
+end
+
+local function isKeeper()
+
+	return player:GetAttribute("STRIKE_Role")
+		== "Goalkeeper"
+end
+
+local function rebuildHelp()
+
+	for _, child in ipairs(content:GetChildren()) do
+
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+
+	local keeper = isKeeper()
+
+	title.Text = keeper
+		and "GOALKEEPER  /  LEFT & RIGHT RELATIVE TO THE PITCH"
+		or "OUTFIELD CONTROLS"
+
+	title.TextColor3 = keeper and C.Gold or C.Blue
+
+	local controls = keeper
+		and keeperControls
+		or outfieldControls
+
+	for i, item in ipairs(controls) do
+
+		addHint(
+			item[1],
+			item[2],
+			i
+		)
+	end
+end
+
+--------------------------------------------------
+-- MANUAL DIVE CONTROLS
+--------------------------------------------------
+
+local function requestDive(diveName)
+
+	if not isKeeper() then return end
+
+	if UIS:GetFocusedTextBox()
+		or GuiService.MenuIsOpen then
+
+		return
+	end
+
+	local char = player.Character
+
+	if not char then return end
+
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return end
+
+	remote:FireServer(
+		"Keeper",
+		diveName
+	)
+end
+
+local diveBindings = {
+
+	{"HighLeft", Enum.KeyCode.Q},
+	{"HighRight", Enum.KeyCode.E},
+
+	{"MiddleLeft", Enum.KeyCode.A},
+	{"MiddleRight", Enum.KeyCode.D},
+
+	{"LowLeft", Enum.KeyCode.Z},
+	{"LowRight", Enum.KeyCode.C}
+}
+
+local captured = {}
+UIS.WindowFocusReleased:Connect(function() table.clear(captured) end)
+player.CharacterAdded:Connect(function() table.clear(captured) end)
+for _, data in ipairs(diveBindings) do
+
+	local diveName = data[1]
+	local key = data[2]
+
+	CAS:BindActionAtPriority(
+
+		"STRIKE_Dive_" .. diveName,
+
+		function(_, state)
+			if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+				local was = captured[key]
+				captured[key] = nil
+				return was and Enum.ContextActionResult.Sink or Enum.ContextActionResult.Pass
+			end
+			if not (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl)) then return Enum.ContextActionResult.Pass end
+
+			if not isKeeper() then
+
+				return Enum.ContextActionResult.Pass
+			end
+
+			if UIS:GetFocusedTextBox()
+				or GuiService.MenuIsOpen then
+
+				return Enum.ContextActionResult.Pass
+			end
+
+			if state == Enum.UserInputState.Begin then
+
+				captured[key] = true
+				requestDive(diveName)
+			end
+
+			return Enum.ContextActionResult.Sink
+		end,
+
+		false,
+
+		Enum.ContextActionPriority.High.Value + 100,
+
+		key
+	)
+end
+
+--------------------------------------------------
+-- TOUCHSCREEN SIX-DIRECTION DIVE PANEL
+--------------------------------------------------
+
+local touchPanel = Instance.new("Frame")
+
+touchPanel.Name = "DiveControls"
+
+touchPanel.AnchorPoint = Vector2.new(1, 0)
+
+touchPanel.Position = UDim2.new(
+	1, -12,
+	0, 88
+)
+
+touchPanel.Size = UDim2.fromOffset(
+	150, 154
+)
+
+touchPanel.BackgroundColor3 = C.Dark
+touchPanel.BackgroundTransparency = 0.18
+touchPanel.BorderSizePixel = 0
+
+touchPanel.Visible = false
+touchPanel.Parent = gui
+
+rounded(touchPanel, 9)
+
+local touchTitle = makeLabel(
+	touchPanel,
+	"DIVE",
+	11,
+	C.Gold
+)
+
+touchTitle.Size = UDim2.new(
+	1, 0,
+	0, 22
+)
+
+local buttons = Instance.new("Frame")
+
+buttons.BackgroundTransparency = 1
+
+buttons.Position = UDim2.fromOffset(
+	7, 24
+)
+
+buttons.Size = UDim2.new(
+	1, -14,
+	1, -31
+)
+
+buttons.Parent = touchPanel
+
+local touchGrid = Instance.new("UIGridLayout")
+
+touchGrid.CellSize = UDim2.new(
+	0.5, -3,
+	1/3, -4
+)
+
+touchGrid.CellPadding = UDim2.fromOffset(
+	6, 6
+)
+
+touchGrid.SortOrder = Enum.SortOrder.LayoutOrder
+touchGrid.Parent = buttons
+
+local mobileDives = {
+
+	{"HIGH L", "HighLeft"},
+	{"HIGH R", "HighRight"},
+
+	{"MID L", "MiddleLeft"},
+	{"MID R", "MiddleRight"},
+
+	{"LOW L", "LowLeft"},
+	{"LOW R", "LowRight"}
+}
+
+for i, data in ipairs(mobileDives) do
+
+	local button = Instance.new("TextButton")
+
+	button.Name = data[2]
+
+	button.Text = data[1]
+	button.TextSize = 11
+	button.TextColor3 = C.White
+
+	button.Font = Enum.Font.GothamBold
+
+	button.BackgroundColor3 = C.Key
+	button.BorderSizePixel = 0
+
+	button.LayoutOrder = i
+	button.Parent = buttons
+
+	rounded(button, 6)
+
+	button.Activated:Connect(function()
+
+		requestDive(data[2])
+	end)
+end
+
+--------------------------------------------------
+-- DIVE COOLDOWN DISPLAY
+--------------------------------------------------
+
+local cooldown = Instance.new("Frame")
+
+cooldown.Name = "DiveRecovery"
+
+cooldown.AnchorPoint = Vector2.new(0.5, 0)
+
+cooldown.Position = UDim2.fromScale(
+	0.5, 0.84
+)
+
+cooldown.Size = UDim2.fromOffset(
+	100, 5
+)
+
+cooldown.BackgroundColor3 = C.Key
+cooldown.BorderSizePixel = 0
+
+cooldown.Visible = false
+cooldown.ClipsDescendants = true
+
+cooldown.Parent = gui
+
+rounded(cooldown, 4)
+
+local recoveryFill = Instance.new("Frame")
+
+recoveryFill.Size = UDim2.fromScale(1, 1)
+recoveryFill.BackgroundColor3 = C.Gold
+recoveryFill.BorderSizePixel = 0
+
+recoveryFill.Parent = cooldown
+
+rounded(recoveryFill, 4)
+
+--------------------------------------------------
+-- RESPONSIVE LAYOUT
+--------------------------------------------------
+
+local function resize()
+
+	local camera = workspace.CurrentCamera
+
+	if not camera then return end
+
+	local width = camera.ViewportSize.X
+
+	local columns = width >= 1050
+		and 9
+		or width >= 720
+			and 5
+			or 3
+
+	local rows = math.ceil(9 / columns)
+
+	panel.Size = UDim2.new(
+
+		0.94, 0,
+
+		0, 30 + rows * 24
+	)
+
+	grid.CellSize = UDim2.new(
+
+		1 / columns,
+
+		-5,
+
+		0,
+
+		20
+	)
+
+	local touch = UIS.TouchEnabled
+		and not UIS.KeyboardEnabled
+
+	-- Touchscreen controls already display labels.
+	-- Hide the keyboard help bar on pure-touch devices.
+
+	panel.Visible = not touch
+
+	touchPanel.Visible = touch and isKeeper()
+
+	if width < 600 then
+
+		touchPanel.Size =
+			UDim2.fromOffset(134, 142)
+
+	else
+
+		touchPanel.Size =
+			UDim2.fromOffset(150, 154)
+	end
+end
+
+player:GetAttributeChangedSignal(
+	"STRIKE_Role"
+):Connect(function()
+
+	rebuildHelp()
+	resize()
+end)
+
+local lastWidth = 0
+
+--------------------------------------------------
+-- UI UPDATE
+--------------------------------------------------
+
+RunService.RenderStepped:Connect(function()
+
+	local camera = workspace.CurrentCamera
+
+	if camera
+		and camera.ViewportSize.X ~= lastWidth then
+
+		lastWidth = camera.ViewportSize.X
+
+		resize()
+	end
+
+	local char = player.Character
+
+	if not char or not isKeeper() then
+
+		cooldown.Visible = false
+		return
+	end
+
+	local diveAt = char:GetAttribute(
+		"STRIKE_DiveAt"
+	)
+
+	if typeof(diveAt) ~= "number" then
+
+		cooldown.Visible = false
+		return
+	end
+
+	local age = workspace:GetServerTimeNow()
+		- diveAt
+
+	local progress = math.clamp(
+		age / 1.55,
+		0,
+		1
+	)
+
+	cooldown.Visible = age >= 0 and progress < 1
+
+	recoveryFill.Size = UDim2.fromScale(
+		progress,
+		1
+	)
+end)
+
+rebuildHelp()
+resize()
+
+print("STRIKE | ELITE KEEPER CONTROLS ACTIVE")
+
