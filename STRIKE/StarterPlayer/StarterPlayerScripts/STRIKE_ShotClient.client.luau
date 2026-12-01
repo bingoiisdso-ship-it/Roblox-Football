@@ -82,6 +82,7 @@ local volleyNoticeUntil = 0
 
 local windowFocused = true
 
+local previewCharacter, previewMotors
 local cameraInitialized = false
 local lockedCamera = true
 local rightMouseHeld = false
@@ -1018,6 +1019,7 @@ UIS.WindowFocused:Connect(function()
 end)
 
 player.CharacterRemoving:Connect(function()
+	previewCharacter, previewMotors = nil,nil
 	player:SetAttribute("STRIKE_MouseLocked", false)
 	rightMouseHeld = false
 	activeTouch = nil
@@ -1255,11 +1257,14 @@ RunService:BindToRenderStep(
 			if char:GetAttribute("STRIKE_KeeperHold") then
 				aim = Keeper.Aim(aim)
 				predictedPower = Keeper.Power(power)
-				local motors = {}
-				for _,joint in ipairs(char:GetDescendants()) do
-					if joint:IsA("Motor6D") then motors[joint.Name] = joint end
+				if previewCharacter ~= char then
+					previewCharacter = char
+					previewMotors = {}
+					for _,joint in ipairs(char:GetDescendants()) do
+						if joint:IsA("Motor6D") then previewMotors[joint.Name] = joint end
+					end
 				end
-				origin = root.CFrame:PointToWorldSpace(Keeper.ContactOffset(motors,radius).Position)
+				origin = root.CFrame:PointToWorldSpace(Keeper.ContactOffset(previewMotors,radius).Position)
 				origin = Vector3.new(origin.X,math.max(origin.Y,groundY()+radius+.03),origin.Z)
 			end
 			local style = player:GetAttribute("STRIKE_Style")
