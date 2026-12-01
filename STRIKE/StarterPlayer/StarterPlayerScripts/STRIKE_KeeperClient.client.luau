@@ -168,21 +168,21 @@ grid.Parent = content
 local outfieldControls = {
 
 	{"LMB", "Shoot"},
-	{"Q/E", "Curl"},
+	{"Q/E", "Curl (holding)"},
 	{"F", "Tackle"},
 	{"R", "Header"},
 	{"Z", "Skill"},
 	{"SHIFT", "Sprint"},
 	{"SPACE", "Jump"},
 	{"B", "Style"},
-	{"N", "Role"}
+	{"GK", "Fixed position"}
 }
 
 local keeperControls = {
 
-	{"CTRL Q/E", "High dive"},
-	{"CTRL A/D", "Mid dive"},
-	{"CTRL Z/C", "Low dive"},
+	{"SPACE + Q/E", "High dive"},
+	{"Q/E", "Mid dive"},
+	{"Z/C", "Low dive"},
 	{"G", "Assisted"},
 	{"LMB", "Distribute"},
 	{"Q/E", "Curl"},
@@ -315,63 +315,40 @@ local function requestDive(diveName)
 end
 
 local diveBindings = {
-
-	{"HighLeft", Enum.KeyCode.Q},
-	{"HighRight", Enum.KeyCode.E},
-
-	{"MiddleLeft", Enum.KeyCode.A},
-	{"MiddleRight", Enum.KeyCode.D},
-
-	{"LowLeft", Enum.KeyCode.Z},
-	{"LowRight", Enum.KeyCode.C}
+	{Enum.KeyCode.Q, "MiddleLeft", "HighLeft"},
+	{Enum.KeyCode.E, "MiddleRight", "HighRight"},
+	{Enum.KeyCode.Z, "LowLeft"},
+	{Enum.KeyCode.C, "LowRight"}
 }
-
 local captured = {}
+local function available()
+	return isKeeper() and not UIS:GetFocusedTextBox() and not GuiService.MenuIsOpen
+end
 UIS.WindowFocusReleased:Connect(function() table.clear(captured) end)
 player.CharacterAdded:Connect(function() table.clear(captured) end)
+CAS:BindActionAtPriority("STRIKE_KeeperHighModifier", function(_, state)
+	if available() then return Enum.ContextActionResult.Sink end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.ContextActionPriority.High.Value + 100, Enum.KeyCode.Space)
 for _, data in ipairs(diveBindings) do
-
-	local diveName = data[1]
-	local key = data[2]
-
-	CAS:BindActionAtPriority(
-
-		"STRIKE_Dive_" .. diveName,
-
-		function(_, state)
-			if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-				local was = captured[key]
-				captured[key] = nil
-				return was and Enum.ContextActionResult.Sink or Enum.ContextActionResult.Pass
-			end
-			if not (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl)) then return Enum.ContextActionResult.Pass end
-
-			if not isKeeper() then
-
+	local key, normal, high = data[1], data[2], data[3]
+	CAS:BindActionAtPriority("STRIKE_Dive_" .. normal, function(_, state)
+		if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			local was = captured[key]
+			captured[key] = nil
+			return was and Enum.ContextActionResult.Sink or Enum.ContextActionResult.Pass
+		end
+		if not available() then return Enum.ContextActionResult.Pass end
+		if state == Enum.UserInputState.Begin then
+			local char = player.Character
+			if char and char:GetAttribute("STRIKE_KeeperHold") and high then
 				return Enum.ContextActionResult.Pass
 			end
-
-			if UIS:GetFocusedTextBox()
-				or GuiService.MenuIsOpen then
-
-				return Enum.ContextActionResult.Pass
-			end
-
-			if state == Enum.UserInputState.Begin then
-
-				captured[key] = true
-				requestDive(diveName)
-			end
-
-			return Enum.ContextActionResult.Sink
-		end,
-
-		false,
-
-		Enum.ContextActionPriority.High.Value + 100,
-
-		key
-	)
+			captured[key] = true
+			requestDive(high and UIS:IsKeyDown(Enum.KeyCode.Space) and high or normal)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value + 100, key)
 end
 
 --------------------------------------------------
