@@ -1327,7 +1327,7 @@ local function updateRig(char, rig, dt)
 
 	local keeperWeight = rig.KeeperBlend
 
-	if keeperWeight > 0.001 and not char:GetAttribute("STRIKE_Diving") then
+	if keeperWeight > 0.001 and not char:GetAttribute("STRIKE_Diving") and not char:GetAttribute("STRIKE_PickupAt") then
 		for name,pose in pairs(Keeper.HoldPose()) do
 			if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,keeperWeight) end
 		end
@@ -1398,6 +1398,17 @@ local function updateRig(char, rig, dt)
 		local weight = Keeper.CatchWeight(workspace:GetServerTimeNow()-catchAt)
 		for name,pose in pairs(Keeper.HoldPose()) do
 			if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,weight) end
+		end
+	end
+
+	local pickupAt = char:GetAttribute("STRIKE_PickupAt")
+	if typeof(pickupAt) == "number" then
+		local age = workspace:GetServerTimeNow()-pickupAt
+		if age >= 0 and age <= Keeper.PickupDuration then
+			local weight = Keeper.Ease(age/.10)
+			for name,pose in pairs(Keeper.PickupPose(age)) do
+				if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,weight) end
+			end
 		end
 	end
 
