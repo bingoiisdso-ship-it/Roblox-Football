@@ -16,6 +16,8 @@ local player = Players.LocalPlayer
 
 local remote = RS:WaitForChild("STRIKE_Shoot")
 
+local Keeper = require(RS:WaitForChild("STRIKE_KeeperPossession"))
+
 local Physics = require(
 	RS:WaitForChild("STRIKE_ShotPhysics")
 )
@@ -818,6 +820,8 @@ local function beginCharge(actionName, shotCurve)
 	local root = getCharacter()
 
 	if not root then return end
+	local char = player.Character
+	if not char or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PuntAt") then return end
 
 	if charging then
 
@@ -1105,9 +1109,8 @@ local function updatePower(root, camera, dt)
 
 	powerText.TextColor3 = color
 
-	local name = curve == -1 and "LEFT CURL"
-		or curve == 1 and "RIGHT CURL"
-		or "STRAIGHT"
+	local holding = player.Character and player.Character:GetAttribute("STRIKE_KeeperHold")
+	local name = holding and "DROP KICK" or (curve == -1 and "LEFT CURL" or curve == 1 and "RIGHT CURL" or "STRAIGHT")
 
 	local height = camera.CFrame.LookVector.Y
 
@@ -1246,31 +1249,23 @@ RunService:BindToRenderStep(
 				or (freeBall and distance <= 5)
 			) then
 
-			local velocity = Physics.Launch(
-				Physics.Aim(
-					camera.CFrame,
-					ball.Position
-				),
-
-				power,
-				root.CFrame.LookVector
-			, player:GetAttribute("STRIKE_Style"))
-
-			local points, landing =
-				Physics.Trace(
-					ball.Position,
-					velocity,
-					curve,
-					0,
-					groundY(),
-					radius,
-					Physics.InitialSpin(
-						velocity,
-						curve,
-						power,
-						radius
-					, player:GetAttribute("STRIKE_Style"))
-				)
+			local aim = Physics.Aim(camera.CFrame,ball.Position)
+			local predictedPower = power
+			local origin = ball.Position
+			if char:GetAttribute("STRIKE_KeeperHold") then
+				aim = Keeper.Aim(aim)
+				predictedPower = Keeper.Power(power)
+				local motors = {}
+				for _,joint in ipairs(char:GetDescendants()) do
+					if joint:IsA("Motor6D") then motors[joint.Name] = joint end
+				end
+				origin = root.CFrame:PointToWorldSpace(Keeper.ContactOffset(motors,radius).Position)
+				origin = Vector3.new(origin.X,math.max(origin.Y,groundY()+radius+.03),origin.Z)
+			end
+			local style = player:GetAttribute("STRIKE_Style")
+			local velocity = Physics.Launch(aim,predictedPower,root.CFrame.LookVector,style)
+			local points, landing = Physics.Trace(origin,velocity,curve,0,groundY(),radius,
+				Physics.InitialSpin(velocity,curve,predictedPower,radius,style))
 
 
 			showTrajectory(
