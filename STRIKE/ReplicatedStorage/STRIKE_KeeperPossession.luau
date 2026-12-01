@@ -136,4 +136,37 @@ function Keeper.Power(power)
  return .28+.72*math.clamp(power,0,1)
 end
 
+-- Ground collection: shared pose and reach-to-grip timeline.
+Keeper.PickupDuration = .88
+Keeper.PickupContact = .34
+Keeper.PickupRange = 2.8
+Keeper.PickupMaxSpeed = 17
+local scoop = {
+ Root=CFrame.new(0,-1.02,-.10),
+ Waist=rot(24,0,0), Neck=rot(-18,0,0),
+ LeftHip=rot(45,0,-6), RightHip=rot(45,0,6),
+ LeftKnee=rot(-80,0,0), RightKnee=rot(-80,0,0),
+ LeftAnkle=rot(35,0,0), RightAnkle=rot(35,0,0),
+ LeftShoulder=rot(29,0,12), RightShoulder=rot(29,0,-12),
+ LeftElbow=rot(10,0,0), RightElbow=rot(10,0,0)
+}
+function Keeper.PickupPose(age)
+ local t=age<=Keeper.PickupContact and Keeper.Ease(age/Keeper.PickupContact)
+  or (1-Keeper.Ease((age-Keeper.PickupContact)/(Keeper.PickupDuration-Keeper.PickupContact)))
+ local result={}
+ for name,pose in pairs(scoop) do
+  local target=age<=Keeper.PickupContact and CFrame.identity or hold[name] or CFrame.identity
+  result[name]=target:Lerp(pose,t)
+ end
+ for name,pose in pairs(hold) do
+  if not result[name] then result[name]=CFrame.identity:Lerp(pose,age<=Keeper.PickupContact and 0 or 1-t) end
+ end
+ return result
+end
+function Keeper.PickupOffset(motors,age,initial)
+ if age<=Keeper.PickupContact then return initial end
+ local alpha=Keeper.Ease((age-Keeper.PickupContact)/.19)
+ return initial:Lerp(Keeper.Grip(motors,Keeper.PickupPose(age)),alpha)
+end
+
 return Keeper
