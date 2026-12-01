@@ -11,6 +11,14 @@ local GuiService = game:GetService("GuiService")
 local player = Players.LocalPlayer
 
 local remote = RS:WaitForChild("STRIKE_Actions")
+local Keeper = require(RS:WaitForChild("STRIKE_KeeperPossession"))
+local ball = workspace:WaitForChild("STRIKE_TestGround"):WaitForChild("Football")
+local touchBridge = script.Parent:FindFirstChild("STRIKE_KeeperTouch")
+if not touchBridge then
+	touchBridge = Instance.new("BindableEvent")
+	touchBridge.Name = "STRIKE_KeeperTouch"
+	touchBridge.Parent = script.Parent
+end
 
 local playerGui = player:WaitForChild("PlayerGui")
 
@@ -183,7 +191,7 @@ local keeperControls = {
 	{"SPACE + Q/E", "High dive"},
 	{"Q/E", "Mid dive"},
 	{"Z/C", "Low dive"},
-	{"G", "Assisted"},
+	{"G", "Collect / save"},
 	{"LMB", "Drop kick"},
 	{"Q/E", "Curl"},
 	{"SHIFT", "Sprint"},
@@ -356,107 +364,86 @@ end
 --------------------------------------------------
 
 local touchPanel = Instance.new("Frame")
-
 touchPanel.Name = "DiveControls"
-
-touchPanel.AnchorPoint = Vector2.new(1, 0)
-
-touchPanel.Position = UDim2.new(
-	1, -12,
-	0, 88
-)
-
-touchPanel.Size = UDim2.fromOffset(
-	150, 154
-)
-
+touchPanel.AnchorPoint = Vector2.new(1,1)
+touchPanel.Position = UDim2.new(1,-16,.73,0)
+touchPanel.Size = UDim2.fromOffset(136,200)
 touchPanel.BackgroundColor3 = C.Dark
-touchPanel.BackgroundTransparency = 0.18
+touchPanel.BackgroundTransparency = .24
 touchPanel.BorderSizePixel = 0
-
 touchPanel.Visible = false
 touchPanel.Parent = gui
-
-rounded(touchPanel, 9)
-
-local touchTitle = makeLabel(
-	touchPanel,
-	"DIVE",
-	11,
-	C.Gold
-)
-
-touchTitle.Size = UDim2.new(
-	1, 0,
-	0, 22
-)
-
+rounded(touchPanel,12)
 local buttons = Instance.new("Frame")
-
 buttons.BackgroundTransparency = 1
-
-buttons.Position = UDim2.fromOffset(
-	7, 24
-)
-
-buttons.Size = UDim2.new(
-	1, -14,
-	1, -31
-)
-
+buttons.Position = UDim2.fromOffset(6,6)
+buttons.Size = UDim2.new(1,-12,1,-56)
 buttons.Parent = touchPanel
-
 local touchGrid = Instance.new("UIGridLayout")
-
-touchGrid.CellSize = UDim2.new(
-	0.5, -3,
-	1/3, -4
-)
-
-touchGrid.CellPadding = UDim2.fromOffset(
-	6, 6
-)
-
+touchGrid.CellSize = UDim2.new(.5,-3,1/3,-4)
+touchGrid.CellPadding = UDim2.fromOffset(6,6)
 touchGrid.SortOrder = Enum.SortOrder.LayoutOrder
 touchGrid.Parent = buttons
-
 local mobileDives = {
-
-	{"HIGH L", "HighLeft"},
-	{"HIGH R", "HighRight"},
-
-	{"MID L", "MiddleLeft"},
-	{"MID R", "MiddleRight"},
-
-	{"LOW L", "LowLeft"},
-	{"LOW R", "LowRight"}
+ {"↖","HighLeft"},{"↗","HighRight"},
+ {"←","MiddleLeft"},{"→","MiddleRight"},
+ {"↙","LowLeft"},{"↘","LowRight"}
 }
-
-for i, data in ipairs(mobileDives) do
-
-	local button = Instance.new("TextButton")
-
-	button.Name = data[2]
-
-	button.Text = data[1]
-	button.TextSize = 11
-	button.TextColor3 = C.White
-
-	button.Font = Enum.Font.GothamBold
-
-	button.BackgroundColor3 = C.Key
-	button.BorderSizePixel = 0
-
-	button.LayoutOrder = i
-	button.Parent = buttons
-
-	rounded(button, 6)
-
-	button.Activated:Connect(function()
-
-		requestDive(data[2])
-	end)
+for i,data in ipairs(mobileDives) do
+ local b = Instance.new("TextButton")
+ b.Name=data[2]
+ b.Text=data[1]
+ b.TextSize=24
+ b.Font=Enum.Font.GothamBold
+ b.TextColor3=C.White
+ b.BackgroundColor3=C.Key
+ b.BackgroundTransparency=.1
+ b.BorderSizePixel=0
+ b.LayoutOrder=i
+ b.Parent=buttons
+ rounded(b,8)
+ b.Activated:Connect(function() requestDive(data[2]) end)
 end
+local main = Instance.new("TextButton")
+main.Name="ContextAction"
+main.AnchorPoint=Vector2.new(.5,1)
+main.Position=UDim2.new(.5,0,1,-6)
+main.Size=UDim2.new(1,-12,0,42)
+main.Text="SAVE"
+main.TextSize=13
+main.Font=Enum.Font.GothamBold
+main.TextColor3=Color3.fromRGB(20,26,35)
+main.BackgroundColor3=C.Gold
+main.BorderSizePixel=0
+main.Parent=touchPanel
+rounded(main,8)
+local activePuntTouch
+local function cancelTouch()
+ if activePuntTouch then
+  activePuntTouch=nil
+  touchBridge:Fire("Cancel")
+ end
+end
+main.InputBegan:Connect(function(input)
+ if input.UserInputType~=Enum.UserInputType.Touch or not available() or activePuntTouch then return end
+ local char=player.Character
+ if not char or char:GetAttribute("STRIKE_PuntAt") or char:GetAttribute("STRIKE_PickupAt") or char:GetAttribute("STRIKE_Diving") then return end
+ if char:GetAttribute("STRIKE_KeeperHold") then
+  activePuntTouch=input
+  touchBridge:Fire("Begin")
+ else
+  requestDive("Auto")
+ end
+end)
+UIS.InputEnded:Connect(function(input)
+ if input==activePuntTouch then
+  activePuntTouch=nil
+  touchBridge:Fire("End")
+ end
+end)
+UIS.WindowFocusReleased:Connect(cancelTouch)
+player.CharacterRemoving:Connect(cancelTouch)
+player:GetAttributeChangedSignal("STRIKE_Role"):Connect(cancelTouch)
 
 --------------------------------------------------
 -- DIVE COOLDOWN DISPLAY
@@ -545,7 +532,6 @@ local function resize()
 	)
 
 	local touch = UIS.TouchEnabled
-		and not UIS.KeyboardEnabled
 
 	-- Touchscreen controls already display labels.
 	-- Hide the keyboard help bar on pure-touch devices.
@@ -556,13 +542,11 @@ local function resize()
 
 	if width < 600 then
 
-		touchPanel.Size =
-			UDim2.fromOffset(134, 142)
+		touchPanel.Size = UDim2.fromOffset(116,190)
 
 	else
 
-		touchPanel.Size =
-			UDim2.fromOffset(150, 154)
+		touchPanel.Size = UDim2.fromOffset(136,200)
 	end
 end
 
@@ -596,13 +580,34 @@ RunService.RenderStepped:Connect(function()
 
 	if not char or not isKeeper() then
 		possessionLabel.Visible = false
+		touchPanel.Visible = false
+		cancelTouch()
 		cooldown.Visible = false
 		return
 	end
 	local holding = char:GetAttribute("STRIKE_KeeperHold")
 	local puntAt = char:GetAttribute("STRIKE_PuntAt")
-	local touch = UIS.TouchEnabled and not UIS.KeyboardEnabled
-	touchPanel.Visible = touch and not holding and not puntAt
+	local touch = UIS.TouchEnabled
+	local pickupAt = char:GetAttribute("STRIKE_PickupAt")
+	local recovering = char:GetAttribute("STRIKE_Diving") or pickupAt or puntAt
+	touchPanel.Visible = touch and (player:GetAttribute("STRIKE_Position") or "") ~= ""
+	buttons.Visible = not holding and not puntAt
+	local width = camera and camera.ViewportSize.X or 800
+	touchPanel.Size = UDim2.fromOffset(width<600 and 116 or 136,buttons.Visible and (width<600 and 190 or 200) or 54)
+	main.AutoButtonColor = not recovering
+	main.BackgroundColor3 = recovering and C.Key or C.Gold
+	main.TextColor3 = recovering and C.White or Color3.fromRGB(20,26,35)
+	local hrp=char:FindFirstChild("HumanoidRootPart")
+	local own=ball:GetAttribute("OwnerUserId")==player.UserId
+	local close=false
+	if hrp then
+		local d=ball.Position-hrp.Position
+		close=(own or not ball:GetAttribute("Possessed")) and Vector3.new(d.X,0,d.Z).Magnitude<=Keeper.PickupRange
+			and (own or ball.AssemblyLinearVelocity.Magnitude<=Keeper.PickupMaxSpeed)
+			and d.Y<-.5
+	end
+	main.Text = recovering and "RECOVERING" or holding and (activePuntTouch and "RELEASE" or "HOLD TO KICK") or close and "COLLECT" or "SAVE"
+	if (not holding or not touch or GuiService.MenuIsOpen) and activePuntTouch then cancelTouch() end
 	if typeof(puntAt) == "number" then
 		possessionLabel.Text = "DROP KICK  /  FOLLOW THROUGH"
 		possessionLabel.Visible = true
@@ -610,8 +615,8 @@ RunService.RenderStepped:Connect(function()
 		return
 	elseif holding then
 		local remaining = math.max(0,(char:GetAttribute("STRIKE_HoldUntil") or 0)-workspace:GetServerTimeNow())
-		local recovering = char:GetAttribute("STRIKE_Diving")
-		possessionLabel.Text = recovering and "SECURING BALL" or (touch and "SHOOT TO DROP KICK" or "HOLD LMB TO DROP KICK") .. string.format("  ·  %.1fs",remaining)
+		local recovering = char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PickupAt")
+		possessionLabel.Text = recovering and "SECURING BALL" or (touch and "HOLD TO DROP KICK" or "HOLD LMB TO DROP KICK") .. string.format("  ·  %.1fs",remaining)
 		possessionLabel.Visible = true
 		cooldown.Visible = true
 		recoveryFill.Size = UDim2.fromScale(math.clamp(remaining/6,0,1),1)
