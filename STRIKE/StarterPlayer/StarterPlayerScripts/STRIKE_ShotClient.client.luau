@@ -822,7 +822,7 @@ local function beginCharge(actionName, shotCurve)
 
 	if not root then return end
 	local char = player.Character
-	if not char or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PuntAt") then return end
+	if not char or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PuntAt") or char:GetAttribute("STRIKE_PickupAt") then return end
 
 	if charging then
 
@@ -911,6 +911,27 @@ end)
 UIS.InputChanged:Connect(function(input, processed)
 	if not processed and inputAvailable() and input.UserInputType == Enum.UserInputType.MouseWheel then
 		targetDistance = math.clamp(targetDistance - input.Position.Z * 1.8, 6, 28)
+	end
+end)
+
+-- Local touch bridge: the keeper panel reuses the normal power/aim pipeline.
+local touchBridge = script.Parent:FindFirstChild("STRIKE_KeeperTouch")
+if not touchBridge then
+	touchBridge = Instance.new("BindableEvent")
+	touchBridge.Name = "STRIKE_KeeperTouch"
+	touchBridge.Parent = script.Parent
+end
+touchBridge.Event:Connect(function(state)
+	if state == "Cancel" then
+		if primaryAction == "KeeperTouchPunt" then cancelCharge() end
+		return
+	end
+	if player:GetAttribute("STRIKE_Role") ~= "Goalkeeper" then return end
+	local char = player.Character
+	if state == "Begin" and char and char:GetAttribute("STRIKE_KeeperHold") and not char:GetAttribute("STRIKE_PickupAt") then
+		beginCharge("KeeperTouchPunt",0)
+	elseif state == "End" then
+		releaseCharge("KeeperTouchPunt")
 	end
 end)
 
@@ -1146,6 +1167,13 @@ RunService:BindToRenderStep(
 		dt = math.min(dt, 0.05)
 
 		local root, char, hum = getCharacter()
+		if UIS.TouchEnabled then
+			local keeper = player:GetAttribute("STRIKE_Role") == "Goalkeeper"
+			for _, name in ipairs({"STRIKE_StraightShot","STRIKE_LeftCurve","STRIKE_RightCurve","STRIKE_SprintAction"}) do
+				local button = CAS:GetButton(name)
+				if button then button.Visible = not keeper end
+			end
+		end
 
 		local camera = workspace.CurrentCamera
 
@@ -1166,7 +1194,7 @@ RunService:BindToRenderStep(
 
 		updateCamera(root, char, dt)
 
-		if charging and not inputAvailable() then
+		if charging and (not inputAvailable() or char:GetAttribute("STRIKE_PickupAt") or (primaryAction == "KeeperTouchPunt" and not char:GetAttribute("STRIKE_KeeperHold"))) then
 			cancelCharge()
 		end
 
