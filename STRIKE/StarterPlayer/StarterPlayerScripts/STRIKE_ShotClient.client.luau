@@ -641,6 +641,7 @@ local function updateCamera(root, char, dt)
 	end
 
 	crosshair.Visible = active and lockedCamera
+	player:SetAttribute("STRIKE_MouseLocked", active and lockedCamera)
 
 	--------------------------------------------------
 	-- CONTROLLER CAMERA
@@ -892,6 +893,7 @@ UIS.InputBegan:Connect(function(input, processed)
 	if processed or not inputAvailable() then return end
 	if input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt then
 		lockedCamera = not lockedCamera
+		player:SetAttribute("STRIKE_MouseLocked", lockedCamera and (player:GetAttribute("STRIKE_Position") or "") ~= "")
 		rightMouseHeld = false
 		cancelCharge()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -991,6 +993,7 @@ bindShot(
 UIS.WindowFocusReleased:Connect(function()
 
 	windowFocused = false
+	player:SetAttribute("STRIKE_MouseLocked", false)
 	rightMouseHeld = false
 
 	cancelCharge()
@@ -1011,6 +1014,7 @@ UIS.WindowFocused:Connect(function()
 end)
 
 player.CharacterRemoving:Connect(function()
+	player:SetAttribute("STRIKE_MouseLocked", false)
 	rightMouseHeld = false
 	activeTouch = nil
 	touchPosition = nil
