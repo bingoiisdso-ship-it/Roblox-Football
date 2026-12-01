@@ -10,6 +10,8 @@ local Dive = require(
 )
 
 
+local Keeper = require(RS:WaitForChild("STRIKE_KeeperPossession"))
+
 local Physics = require(
 	RS:WaitForChild("STRIKE_ShotPhysics")
 )
@@ -129,6 +131,7 @@ local humanoid
 local root
 local controlWeld
 local pendingKick
+local keeperMotors
 
 local nextPickup = 0
 
@@ -266,6 +269,15 @@ end
 --------------------------------------------------
 
 local function releaseBall(releaseVelocity)
+	if character then
+		character:SetAttribute("STRIKE_CatchAt", nil)
+		character:SetAttribute("STRIKE_HoldUntil", nil)
+		if pendingKick and pendingKick.Punt then
+			character:SetAttribute("STRIKE_PuntAt", nil)
+			character:SetAttribute("STRIKE_PuntDirection", nil)
+		end
+	end
+	keeperMotors = nil
 
 	if character then
 
@@ -341,7 +353,7 @@ end
 -- GIVE POSSESSION
 --------------------------------------------------
 
-local function possess(player)
+local function possess(player, initialOffset)
 
 	local char, hrp, hum = getCharacter(player)
 
@@ -381,7 +393,7 @@ local function possess(player)
 	-root.Size.Y / 2
 		+ radius
 
-	local offset = CFrame.new(
+	local offset = initialOffset or CFrame.new(
 		sideOffset,
 		height,
 		-forwardOffset
@@ -447,7 +459,7 @@ local function findPlayer()
 
 		local char, hrp, hum = getCharacter(player)
 
-		if not char then continue end
+		if not char or char:GetAttribute("STRIKE_Diving") then continue end
 
 		if hum.FloorMaterial == Enum.Material.Air then
 			continue
@@ -525,7 +537,10 @@ local function updatePossession(dt)
 		and controlWeld and controlWeld.Parent
 		and character:GetAttribute("STRIKE_KeeperHold")
 		and not character:GetAttribute("STRIKE_Ragdolled") then
-
+		if not character:GetAttribute("STRIKE_Diving") and not (pendingKick and pendingKick.Punt) then
+			keeperMotors = keeperMotors or Dive.GetMotors(character)
+			controlWeld.C0 = controlWeld.C0:Lerp(Keeper.HoldOffset(keeperMotors), 1-math.exp(-18*dt))
+		end
 		return
 	end
 
@@ -713,7 +728,7 @@ local function canVolley(player)
 
 	local char, hrp, hum = getCharacter(player)
 
-	if not char then return false end
+	if not char or char:GetAttribute("STRIKE_Diving") then return false end
 
 	local relative = ball.Position - hrp.Position
 
@@ -806,13 +821,14 @@ local function shoot(
 	power,
 	curve,
 	animationStart,
-	forcedFoot
+	forcedFoot,
+	isPunt
 )
 
 
 	local char, hrp, hum = getCharacter(player)
 
-	if not char then return false end
+	if not char or char:GetAttribute("STRIKE_Diving") or ball:GetAttribute("STRIKE_MatchLocked") then return false end
 
 	local now = os.clock()
 
@@ -914,6 +930,7 @@ local function shoot(
 	-- ANIMATION REPLICATION
 	--------------------------------------------------
 
+	if not isPunt then
 	char:SetAttribute("STRIKE_ShotFoot", shootingFoot)
 	char:SetAttribute("STRIKE_ShotPower", power)
 	char:SetAttribute("STRIKE_ShotCurve", curve)
@@ -923,6 +940,7 @@ local function shoot(
 		animationStart
 			or (shotTime - Physics.KickWindup)
 	)
+	end
 
 
 	remote:FireClient(
@@ -938,11 +956,66 @@ end
 -- VALIDATE CAMERA DIRECTION
 --------------------------------------------------
 
+local function queueKeeperPunt(player, aim, power, curve)
+	if pendingKick or ball:GetAttribute("STRIKE_MatchLocked") then return end
+	local char, hrp, hum = getCharacter(player)
+	if not char or not controlWeld or owner ~= player or not char:GetAttribute("STRIKE_KeeperHold") or char:GetAttribute("STRIKE_Diving") then return end
+	if os.clock() - (lastShots[player] or -100) < CONFIG.ShotCooldown then return end
+	local now = workspace:GetServerTimeNow()
+	local deadline = char:GetAttribute("STRIKE_HoldUntil") or 0
+	if deadline - now < Keeper.ContactTime then return end
+	aim = Keeper.Aim(aim)
+	pendingKick = {Punt=true, Player=player, Character=char, Weld=controlWeld,
+		Aim=aim, Power=Keeper.Power(power), Curve=curve, StartTime=now, StartOffset=controlWeld.C0,
+		Motors=Dive.GetMotors(char)}
+	char:SetAttribute("STRIKE_ShotAt", nil)
+	char:SetAttribute("STRIKE_PuntDirection", aim)
+	char:SetAttribute("STRIKE_PuntAt", now)
+end
+
+local function stepKeeperPunt()
+	local request = pendingKick
+	if not request or not request.Punt then return end
+	local char, hrp, hum = getCharacter(request.Player)
+	if not char or char ~= request.Character or owner ~= request.Player or controlWeld ~= request.Weld or ball:GetAttribute("STRIKE_MatchLocked") then
+		releaseBall()
+		return
+	end
+	local age = workspace:GetServerTimeNow() - request.StartTime
+	local offset = Keeper.BallOffset(request.Motors,age,radius,request.StartOffset)
+	local point = hrp.CFrame:PointToWorldSpace(offset.Position)
+	if point.Y < groundY()+radius+.03 then
+		point = Vector3.new(point.X,groundY()+radius+.03,point.Z)
+		offset = CFrame.new(hrp.CFrame:PointToObjectSpace(point))
+	end
+	controlWeld.C0 = offset
+	if age < Keeper.ContactTime then return end
+	-- Detach at the synchronized foot-contact frame.
+	pendingKick = nil
+	if not shoot(request.Player,request.Aim,request.Power,request.Curve,request.StartTime,"Right",true) then
+		char:SetAttribute("STRIKE_PuntAt",nil)
+		char:SetAttribute("STRIKE_PuntDirection",nil)
+		return
+	end
+	-- Correct the release position after the weld is removed; the physical shot engine takes over.
+	ball.CFrame = CFrame.new(point) * ball.CFrame.Rotation
+	task.delay(math.max(0,Keeper.Duration-age),function()
+		if char.Parent and char:GetAttribute("STRIKE_PuntAt") == request.StartTime then
+			char:SetAttribute("STRIKE_PuntAt",nil)
+			char:SetAttribute("STRIKE_PuntDirection",nil)
+		end
+	end)
+end
+
 local function queuePossessedShot(
 	player, aim, power, curve
 )
 
 	if owner ~= player then return end
+	if character and character:GetAttribute("STRIKE_KeeperHold") then
+		queueKeeperPunt(player,aim,power,curve)
+		return
+	end
 
 	if character
 		and character:GetAttribute("STRIKE_Diving") then
@@ -1069,7 +1142,8 @@ remote.OnServerEvent:Connect(function(
 
 	if action == "Begin" then
 
-		if not getCharacter(player) then return end
+		local char = getCharacter(player)
+		if not char or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PuntAt") or ball:GetAttribute("STRIKE_MatchLocked") then return end
 
 		if now - (lastBegin[player] or -100) < 0.10 then
 			return
@@ -1304,8 +1378,8 @@ RunService.PreSimulation:Connect(function(dt)
 	end
 
 	if owner then
-
-		updatePossession(dt)
+		stepKeeperPunt()
+		if owner then updatePossession(dt) end
 
 	else
 
@@ -1581,6 +1655,8 @@ local function positionPlayer(player)
 	local char, hrp, hum = getCharacter(player)
 
 	if not char then return end
+	char:SetAttribute("STRIKE_PuntAt",nil)
+	char:SetAttribute("STRIKE_PuntDirection",nil)
 
 	local sign = defendSign(player)
 
@@ -2216,11 +2292,8 @@ local function finishDive(player)
 		and controlWeld
 		and char:GetAttribute("STRIKE_KeeperHold") then
 
-		controlWeld.C0 = CFrame.new(
-			0,
-			0.55,
-			-1.02
-		)
+		keeperMotors = keeperMotors or Dive.GetMotors(char)
+		controlWeld.C0 = Keeper.HoldOffset(keeperMotors)
 	end
 end
 
@@ -2684,7 +2757,7 @@ local function attemptSave(player, state, hands)
 				contact
 			)
 
-		possess(player)
+		possess(player, CFrame.new(catchOffset))
 
 		if owner ~= player or not controlWeld then
 			return false
@@ -2704,8 +2777,11 @@ local function attemptSave(player, state, hands)
 
 		controlWeld.C0 = state.CatchOffset
 
-		keeperHoldUntil =
-			workspace:GetServerTimeNow() + 5
+		state.CatchAt = workspace:GetServerTimeNow()
+		char:SetAttribute("STRIKE_CatchAt", state.CatchAt)
+		keeperMotors = state.Motors
+		keeperHoldUntil = state.CatchAt + Keeper.HoldSeconds
+		char:SetAttribute("STRIKE_HoldUntil", keeperHoldUntil)
 
 		-- Possession normally returns ownership to
 		-- the player. Keep the server in control
@@ -2906,21 +2982,14 @@ local function stepDives(now)
 			and owner == player
 			and controlWeld then
 
-			local recovery = math.clamp(
-				(age - 0.68) / 0.62,
-				0,
-				1
-			)
-
-			recovery =
-				recovery^2 * (3 - 2 * recovery)
-
-			controlWeld.C0 = state.CatchOffset:Lerp(
-
-				CFrame.new(0, 0.55, -1.02),
-
-				recovery
-			)
+			local catchAge = now - state.CatchAt
+			local poses = Dive.Pose(state.Level,state.Side,age)
+			local weight = Dive.Weight(age)
+			for name,pose in pairs(poses) do poses[name] = CFrame.identity:Lerp(pose,weight) end
+			poses = Keeper.CatchPose(poses,catchAge)
+			local grip = Keeper.Grip(state.Motors,poses)
+			local target = state.CatchOffset:Lerp(grip,Keeper.Ease(catchAge/.16))
+			controlWeld.C0 = controlWeld.C0:Lerp(target,.45)
 		end
 
 		state.LastHands = hands
