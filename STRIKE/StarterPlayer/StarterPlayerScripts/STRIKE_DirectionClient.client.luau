@@ -41,6 +41,9 @@ local function setup(char)
   local camera = workspace.CurrentCamera
   local locked = player:GetAttribute("STRIKE_MouseLocked") == true and not UIS:GetFocusedTextBox()
   local desired = locked and camera and flat(camera.CFrame.LookVector) or flat(hum.MoveDirection)
+  local puntAt = char:GetAttribute("STRIKE_PuntAt")
+  local puntDirection = char:GetAttribute("STRIKE_PuntDirection")
+  if typeof(puntAt)=="number" and workspace:GetServerTimeNow()-puntAt<.84 and typeof(puntDirection)=="Vector3" then desired=flat(puntDirection) end
   if desired.Magnitude > .001 then
    desired = desired.Unit
    local angle = math.atan2(direction:Cross(desired).Y,direction:Dot(desired))
