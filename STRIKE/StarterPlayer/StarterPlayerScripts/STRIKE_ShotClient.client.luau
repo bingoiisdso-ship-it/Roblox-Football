@@ -611,7 +611,7 @@ local function updateCamera(root, char, dt)
 
 	camera.CameraType = Enum.CameraType.Scriptable
 
-	local active = inputAvailable()
+	local active = inputAvailable() and (player:GetAttribute("STRIKE_Position") or "") ~= ""
 
 	--------------------------------------------------
 	-- LOCK MOUSE TO CENTRE
@@ -922,7 +922,7 @@ local function bindShot(
 
 			if state == Enum.UserInputState.Begin then
 
-				if not inputAvailable() or (UIS.MouseEnabled and not lockedCamera) then
+				if not inputAvailable() or (player:GetAttribute("STRIKE_Position") or "") == "" or (UIS.MouseEnabled and not lockedCamera) then
 					return Enum.ContextActionResult.Pass
 				end
 
