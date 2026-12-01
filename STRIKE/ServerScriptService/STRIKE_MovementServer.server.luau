@@ -42,7 +42,7 @@ RunService.Heartbeat:Connect(function(dt)
  for player,state in pairs(states) do
   local char,hum=state.Char,state.Hum
   if player.Character~=char or not hum.Parent or hum.Health<=0 then continue end
-  local locked=char:GetAttribute("STRIKE_MovementLocked") or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_Ragdolled")
+  local locked=char:GetAttribute("STRIKE_MovementLocked") or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_Ragdolled") or char:GetAttribute("STRIKE_PickupAt") ~= nil
   local puntAt=char:GetAttribute("STRIKE_PuntAt")
   local punting=typeof(puntAt)=="number" and workspace:GetServerTimeNow()-puntAt<.84
   local holding=char:GetAttribute("STRIKE_KeeperHold")==true
@@ -50,7 +50,7 @@ RunService.Heartbeat:Connect(function(dt)
   local delta=target-state.Speed
   state.Speed+=math.clamp(delta,-40*dt,28*dt)
   hum.WalkSpeed=(locked or punting) and 0 or state.Speed
-  hum.JumpPower=(locked or punting or holding) and 0 or 45
+  hum.JumpPower=(locked or punting or holding or player:GetAttribute("STRIKE_Role")=="Goalkeeper") and 0 or 45
   local sprinting=not locked and not punting and not holding and state.Sprint
   if char:GetAttribute("STRIKE_Sprinting")~=sprinting then char:SetAttribute("STRIKE_Sprinting",sprinting) end
  end
