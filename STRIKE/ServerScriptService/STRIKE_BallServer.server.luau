@@ -2989,7 +2989,9 @@ local function stepDives(now)
 			poses = Keeper.CatchPose(poses,catchAge)
 			local grip = Keeper.Grip(state.Motors,poses)
 			local target = state.CatchOffset:Lerp(grip,Keeper.Ease(catchAge/.16))
-			controlWeld.C0 = controlWeld.C0:Lerp(target,.45)
+			local dt = math.clamp(now - (state.LastCatchUpdate or state.CatchAt),0,.05)
+			state.LastCatchUpdate = now
+			controlWeld.C0 = controlWeld.C0:Lerp(target,1-math.exp(-28*dt))
 		end
 
 		state.LastHands = hands
