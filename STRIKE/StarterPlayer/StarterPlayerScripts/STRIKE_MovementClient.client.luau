@@ -13,6 +13,8 @@ local Dive = require(
 	RS:WaitForChild("STRIKE_KeeperDive")
 )
 
+local Keeper = require(RS:WaitForChild("STRIKE_KeeperPossession"))
+
 local remote = RS:WaitForChild("STRIKE_Sprint")
 
 local ball = workspace
@@ -1326,30 +1328,9 @@ local function updateRig(char, rig, dt)
 	local keeperWeight = rig.KeeperBlend
 
 	if keeperWeight > 0.001 then
-
-		actionPose(
-			"LeftShoulder",
-			70, 0, 17,
-			keeperWeight
-		)
-
-		actionPose(
-			"RightShoulder",
-			70, 0, -17,
-			keeperWeight
-		)
-
-		actionPose(
-			"LeftElbow",
-			40, 0, 0,
-			keeperWeight
-		)
-
-		actionPose(
-			"RightElbow",
-			40, 0, 0,
-			keeperWeight
-		)
+		for name,pose in pairs(Keeper.HoldPose()) do
+			if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,keeperWeight) end
+		end
 	end
 
 	--------------------------------------------------
@@ -1410,6 +1391,27 @@ local function updateRig(char, rig, dt)
 
 	--------------------------------------------------
 
+
+-- Catching: bring both hands around the ball while the existing dive recovers.
+	local catchAt = char:GetAttribute("STRIKE_CatchAt")
+	if holding and typeof(catchAt) == "number" and char:GetAttribute("STRIKE_Diving") then
+		local weight = Keeper.CatchWeight(workspace:GetServerTimeNow()-catchAt)
+		for name,pose in pairs(Keeper.HoldPose()) do
+			if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,weight) end
+		end
+	end
+
+	-- Drop kick: full-body windup, release, kick, follow-through and recovery.
+	local puntAt = char:GetAttribute("STRIKE_PuntAt")
+	if typeof(puntAt) == "number" then
+		local age = workspace:GetServerTimeNow()-puntAt
+		if age >= 0 and age <= Keeper.Duration then
+			local weight = Keeper.Ease(age/.10)*(1-Keeper.Ease((age-.80)/.22))
+			for name,pose in pairs(Keeper.PuntPose(age)) do
+				if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,weight) end
+			end
+		end
+	end
 
 -- APPLY FINAL MOTOR TRANSFORMS
 	--------------------------------------------------
