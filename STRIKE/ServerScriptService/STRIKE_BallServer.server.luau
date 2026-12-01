@@ -440,6 +440,7 @@ local function findPlayer()
 
 	for _, player in ipairs(Players:GetPlayers()) do
 
+		if (player:GetAttribute("STRIKE_Position") or "") == "" then continue end
 		if now < (pickupLocks[player] or 0) then
 			continue
 		end
@@ -1064,6 +1065,7 @@ remote.OnServerEvent:Connect(function(
 )
 
 	local now = os.clock()
+	if action ~= "Cancel" and (player:GetAttribute("STRIKE_Position") or "") == "" then return end
 
 	if action == "Begin" then
 
@@ -1573,6 +1575,7 @@ end
 -- PLAYER POSITIONING
 --------------------------------------------------
 
+local slots = {ST={0,12}, LW={-42,20}, RW={42,20}, CM={0,42}, LB={-38,76}, CB={0,82}, RB={38,76}, GK={0,108}}
 local function positionPlayer(player)
 
 	local char, hrp, hum = getCharacter(player)
@@ -1609,6 +1612,8 @@ local function positionPlayer(player)
 		z = sign * 108
 	end
 
+	local slot = slots[player:GetAttribute("STRIKE_Position") or ""]
+	if slot then x, z = slot[1], slot[2] * sign end
 	local position = Vector3.new(
 		x,
 		groundY() + hum.HipHeight
@@ -1655,6 +1660,7 @@ local function setupCompetitivePlayer(player)
 		"Outfield"
 	)
 
+	player:SetAttribute("STRIKE_Position", "")
 	createStats(player)
 
 	local function onCharacter(char)
@@ -1668,6 +1674,7 @@ local function setupCompetitivePlayer(player)
 		end
 
 		paintCharacter(player, char)
+		char:SetAttribute("STRIKE_MovementLocked", player:GetAttribute("STRIKE_Position") == "")
 
 		task.defer(function()
 
@@ -2290,7 +2297,7 @@ local function beginSave(player, requestedDirection)
 		local age = workspace:GetServerTimeNow()
 			- state.Started
 
-		if age >= Dive.Duration - 0.28 then
+		if age >= Dive.Duration - 0.45 then
 
 			state.BufferedDirection = requestedDirection
 			state.Buffered = true
@@ -3062,6 +3069,26 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 
+	if action == "Position" then
+		if typeof(aim) ~= "string" or not slots[aim] or not player.Team then return end
+		if player:GetAttribute("STRIKE_Position") ~= "" then return end
+		for _, teammate in ipairs(player.Team:GetPlayers()) do
+			if teammate ~= player and teammate:GetAttribute("STRIKE_Position") == aim then
+				actionRemote:FireClient(player, "Notice", "POSITION TAKEN")
+				return
+			end
+		end
+		player:SetAttribute("STRIKE_Position", aim)
+		player:SetAttribute("STRIKE_Role", aim == "GK" and "Goalkeeper" or "Outfield")
+		if player.Character then player.Character:SetAttribute("STRIKE_MovementLocked", false) end
+		positionPlayer(player)
+		return
+	end
+	if not slots[player:GetAttribute("STRIKE_Position") or ""] then return end
+	if action == "Role" then return end
+	if player:GetAttribute("STRIKE_Role") == "Goalkeeper" then
+		if action == "Tackle" or action == "Header" or action == "Skill" then return end
+	elseif action == "Keeper" then return end
 	if matchPhase ~= "Playing" then return end
 
 	if not useCooldown(
