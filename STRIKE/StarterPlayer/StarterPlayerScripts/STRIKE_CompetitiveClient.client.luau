@@ -534,7 +534,7 @@ local function resize()
 		stylePanel.Position =
 			UDim2.fromOffset(8, 85)
 
-		styleHint.Text = "STYLE  •  ROLE"
+		styleHint.Text = "STYLE"
 
 	else
 
@@ -547,9 +547,9 @@ local function resize()
 		styleHint.Text =
 			UIS.TouchEnabled
 
-			and "STYLE  •  ROLE"
+			and "STYLE"
 
-			or "B: STYLE   N: ROLE"
+			or "B: STYLE"
 	end
 end
 
@@ -656,14 +656,17 @@ RunService.RenderStepped:Connect(function(dt)
 	-- GOALKEEPER MOBILE BUTTON
 	--------------------------------------------------
 
+	for _, actionName in ipairs({"STRIKE_Tackle","STRIKE_Header","STRIKE_Skill"}) do
+		local button = CAS:GetButton(actionName)
+		if button then button.Visible = role ~= "Goalkeeper" end
+	end
 	local keeperButton = CAS:GetButton(
 		"STRIKE_Keeper"
 	)
 
 	if keeperButton then
 
-		keeperButton.Visible =
-			role == "Goalkeeper"
+		keeperButton.Visible = false
 	end
 
 	--------------------------------------------------
