@@ -81,6 +81,10 @@ local volleyNoticeUntil = 0
 local windowFocused = true
 
 local cameraInitialized = false
+local lockedCamera = true
+local rightMouseHeld = false
+local targetDistance, currentDistance = 12.5, 12.5
+local shoulder = 2.15
 
 local yaw = 0
 local pitchAngle = math.rad(CONFIG.DefaultPitch)
@@ -613,10 +617,10 @@ local function updateCamera(root, char, dt)
 	-- LOCK MOUSE TO CENTRE
 	--------------------------------------------------
 
-	if active and UIS.MouseEnabled then
+	if active and UIS.MouseEnabled and (lockedCamera or rightMouseHeld) then
 
 		UIS.MouseBehavior =
-			Enum.MouseBehavior.LockCenter
+			lockedCamera and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.LockCurrentPosition
 
 		UIS.MouseIconEnabled = false
 
@@ -636,7 +640,7 @@ local function updateCamera(root, char, dt)
 		UIS.MouseIconEnabled = true
 	end
 
-	crosshair.Visible = active
+	crosshair.Visible = active and lockedCamera
 
 	--------------------------------------------------
 	-- CONTROLLER CAMERA
@@ -719,9 +723,9 @@ local function updateCamera(root, char, dt)
 	-- SHOULDER OFFSET
 	--------------------------------------------------
 
-	local offset =
-		-look * CONFIG.CameraDistance
-		+ right * CONFIG.ShoulderOffset
+	currentDistance = damp(currentDistance, targetDistance, 12, dt)
+	shoulder = damp(shoulder, lockedCamera and CONFIG.ShoulderOffset or 0, 14, dt)
+	local offset = -look * currentDistance + right * shoulder
 
 	--------------------------------------------------
 	-- CAMERA COLLISION
@@ -732,11 +736,11 @@ local function updateCamera(root, char, dt)
 	params.FilterType =
 		Enum.RaycastFilterType.Exclude
 
-	params.FilterDescendantsInstances = {
-		char,
-		ball,
-		visuals
-	}
+	local ignored = {char, ball, visuals}
+	for _, object in ipairs(game:GetService("CollectionService"):GetTagged("STRIKE_CameraIgnore")) do
+		table.insert(ignored, object)
+	end
+	params.FilterDescendantsInstances = ignored
 
 	params.RespectCanCollide = true
 	params.IgnoreWater = true
@@ -884,6 +888,25 @@ end
 -- INPUT BINDINGS
 --------------------------------------------------
 
+UIS.InputBegan:Connect(function(input, processed)
+	if processed or not inputAvailable() then return end
+	if input.KeyCode == Enum.KeyCode.LeftAlt or input.KeyCode == Enum.KeyCode.RightAlt then
+		lockedCamera = not lockedCamera
+		rightMouseHeld = false
+		cancelCharge()
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+		rightMouseHeld = true
+	end
+end)
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then rightMouseHeld = false end
+end)
+UIS.InputChanged:Connect(function(input, processed)
+	if not processed and inputAvailable() and input.UserInputType == Enum.UserInputType.MouseWheel then
+		targetDistance = math.clamp(targetDistance - input.Position.Z * 1.8, 6, 28)
+	end
+end)
+
 local function bindShot(
 	name,
 	shotCurve,
@@ -899,7 +922,7 @@ local function bindShot(
 
 			if state == Enum.UserInputState.Begin then
 
-				if not inputAvailable() then
+				if not inputAvailable() or (UIS.MouseEnabled and not lockedCamera) then
 					return Enum.ContextActionResult.Pass
 				end
 
@@ -968,6 +991,7 @@ bindShot(
 UIS.WindowFocusReleased:Connect(function()
 
 	windowFocused = false
+	rightMouseHeld = false
 
 	cancelCharge()
 
@@ -987,6 +1011,12 @@ UIS.WindowFocused:Connect(function()
 end)
 
 player.CharacterRemoving:Connect(function()
+	rightMouseHeld = false
+	activeTouch = nil
+	touchPosition = nil
+	controllerLook = Vector2.zero
+	UIS.MouseBehavior = Enum.MouseBehavior.Default
+	UIS.MouseIconEnabled = true
 
 	cancelCharge()
 
