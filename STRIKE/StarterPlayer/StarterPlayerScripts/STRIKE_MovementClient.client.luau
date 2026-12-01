@@ -1327,7 +1327,7 @@ local function updateRig(char, rig, dt)
 
 	local keeperWeight = rig.KeeperBlend
 
-	if keeperWeight > 0.001 then
+	if keeperWeight > 0.001 and not char:GetAttribute("STRIKE_Diving") then
 		for name,pose in pairs(Keeper.HoldPose()) do
 			if finalPoses[name] then finalPoses[name] = finalPoses[name]:Lerp(pose,keeperWeight) end
 		end
