@@ -184,7 +184,7 @@ local keeperControls = {
 	{"Q/E", "Mid dive"},
 	{"Z/C", "Low dive"},
 	{"G", "Assisted"},
-	{"LMB", "Distribute"},
+	{"LMB", "Drop kick"},
 	{"Q/E", "Curl"},
 	{"SHIFT", "Sprint"},
 	{"B", "Style"},
@@ -303,7 +303,7 @@ local function requestDive(diveName)
 
 	local char = player.Character
 
-	if not char then return end
+	if not char or char:GetAttribute("STRIKE_KeeperHold") or char:GetAttribute("STRIKE_PuntAt") then return end
 
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then return end
@@ -486,6 +486,16 @@ cooldown.Parent = gui
 
 rounded(cooldown, 4)
 
+local possessionLabel = makeLabel(gui,"",13,C.White)
+possessionLabel.Name = "KeeperPossession"
+possessionLabel.AnchorPoint = Vector2.new(.5,1)
+possessionLabel.Position = UDim2.fromScale(.5,.833)
+possessionLabel.Size = UDim2.fromOffset(260,28)
+possessionLabel.BackgroundColor3 = C.Dark
+possessionLabel.BackgroundTransparency = .12
+possessionLabel.Visible = false
+rounded(possessionLabel,6)
+
 local recoveryFill = Instance.new("Frame")
 
 recoveryFill.Size = UDim2.fromScale(1, 1)
@@ -585,10 +595,29 @@ RunService.RenderStepped:Connect(function()
 	local char = player.Character
 
 	if not char or not isKeeper() then
-
+		possessionLabel.Visible = false
 		cooldown.Visible = false
 		return
 	end
+	local holding = char:GetAttribute("STRIKE_KeeperHold")
+	local puntAt = char:GetAttribute("STRIKE_PuntAt")
+	local touch = UIS.TouchEnabled and not UIS.KeyboardEnabled
+	touchPanel.Visible = touch and not holding and not puntAt
+	if typeof(puntAt) == "number" then
+		possessionLabel.Text = "DROP KICK  /  FOLLOW THROUGH"
+		possessionLabel.Visible = true
+		cooldown.Visible = false
+		return
+	elseif holding then
+		local remaining = math.max(0,(char:GetAttribute("STRIKE_HoldUntil") or 0)-workspace:GetServerTimeNow())
+		local recovering = char:GetAttribute("STRIKE_Diving")
+		possessionLabel.Text = recovering and "SECURING BALL" or (touch and "SHOOT TO DROP KICK" or "HOLD LMB TO DROP KICK") .. string.format("  ·  %.1fs",remaining)
+		possessionLabel.Visible = true
+		cooldown.Visible = true
+		recoveryFill.Size = UDim2.fromScale(math.clamp(remaining/6,0,1),1)
+		return
+	end
+	possessionLabel.Visible = false
 
 	local diveAt = char:GetAttribute(
 		"STRIKE_DiveAt"
@@ -604,7 +633,7 @@ RunService.RenderStepped:Connect(function()
 		- diveAt
 
 	local progress = math.clamp(
-		age / 1.55,
+		age / 1.42,
 		0,
 		1
 	)
