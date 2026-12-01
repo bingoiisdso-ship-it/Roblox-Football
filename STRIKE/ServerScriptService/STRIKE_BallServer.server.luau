@@ -132,6 +132,7 @@ local root
 local controlWeld
 local pendingKick
 local keeperMotors
+local keeperPickup
 
 local nextPickup = 0
 
@@ -271,6 +272,8 @@ end
 local function releaseBall(releaseVelocity)
 	if character then
 		character:SetAttribute("STRIKE_CatchAt", nil)
+		character:SetAttribute("STRIKE_PickupAt", nil)
+		character:SetAttribute("STRIKE_PickupDirection", nil)
 		character:SetAttribute("STRIKE_HoldUntil", nil)
 		if pendingKick and pendingKick.Punt then
 			character:SetAttribute("STRIKE_PuntAt", nil)
@@ -278,6 +281,7 @@ local function releaseBall(releaseVelocity)
 		end
 	end
 	keeperMotors = nil
+	keeperPickup = nil
 
 	if character then
 
@@ -537,6 +541,19 @@ local function updatePossession(dt)
 		and controlWeld and controlWeld.Parent
 		and character:GetAttribute("STRIKE_KeeperHold")
 		and not character:GetAttribute("STRIKE_Ragdolled") then
+		if keeperPickup then
+			local age = workspace:GetServerTimeNow()-keeperPickup.Started
+			local offset = Keeper.PickupOffset(keeperMotors,age,keeperPickup.Offset)
+			local p = root.CFrame:PointToWorldSpace(offset.Position)
+			if p.Y < groundY()+radius then offset = CFrame.new(root.CFrame:PointToObjectSpace(Vector3.new(p.X,groundY()+radius,p.Z))) end
+			controlWeld.C0 = offset
+			if age >= Keeper.PickupDuration then
+				keeperPickup = nil
+				character:SetAttribute("STRIKE_PickupAt",nil)
+				character:SetAttribute("STRIKE_PickupDirection",nil)
+			end
+			return
+		end
 		if not character:GetAttribute("STRIKE_Diving") and not (pendingKick and pendingKick.Punt) then
 			keeperMotors = keeperMotors or Dive.GetMotors(character)
 			controlWeld.C0 = controlWeld.C0:Lerp(Keeper.HoldOffset(keeperMotors), 1-math.exp(-18*dt))
@@ -957,7 +974,7 @@ end
 --------------------------------------------------
 
 local function queueKeeperPunt(player, aim, power, curve)
-	if pendingKick or ball:GetAttribute("STRIKE_MatchLocked") then return end
+	if pendingKick or keeperPickup or ball:GetAttribute("STRIKE_MatchLocked") then return end
 	local char, hrp, hum = getCharacter(player)
 	if not char or not controlWeld or owner ~= player or not char:GetAttribute("STRIKE_KeeperHold") or char:GetAttribute("STRIKE_Diving") then return end
 	if os.clock() - (lastShots[player] or -100) < CONFIG.ShotCooldown then return end
@@ -1143,7 +1160,7 @@ remote.OnServerEvent:Connect(function(
 	if action == "Begin" then
 
 		local char = getCharacter(player)
-		if not char or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PuntAt") or ball:GetAttribute("STRIKE_MatchLocked") then return end
+		if not char or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_PuntAt") or char:GetAttribute("STRIKE_PickupAt") or ball:GetAttribute("STRIKE_MatchLocked") then return end
 
 		if now - (lastBegin[player] or -100) < 0.10 then
 			return
@@ -2356,11 +2373,53 @@ end
 -- START PHYSICAL DIVE
 --------------------------------------------------
 
+-- Context-sensitive G: convert a reachable ground ball to hand possession.
+local function tryKeeperPickup(player)
+	local char, hrp, hum = getCharacter(player)
+	if not char or not inKeeperArea(player,hrp.Position) or not inKeeperArea(player,ball.Position) then return false end
+	if owner and owner ~= player then return false end
+	if keeperPickup or pendingKick or keeperWindows[player] or char:GetAttribute("STRIKE_KeeperHold") or char:GetAttribute("STRIKE_PuntAt") then return false end
+	if hum.FloorMaterial == Enum.Material.Air then return false end
+	if not owner and (os.clock()<nextPickup or os.clock()<(pickupLocks[player] or 0)) then return false end
+	if not owner and ball.AssemblyLinearVelocity.Magnitude > Keeper.PickupMaxSpeed then return false end
+	local delta = ball.Position-hrp.Position
+	local horizontal = flat(delta)
+	if horizontal.Magnitude>Keeper.PickupRange or ball.Position.Y-groundY()>radius+1.2 or ball.Position.Y<groundY()-.1 then return false end
+	local params=RaycastParams.new()
+	params.FilterType=Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances={char,ball}
+	params.RespectCanCollide=true
+	if workspace:Raycast(hrp.Position,delta,params) then return false end
+	if not useCooldown(player,"Pickup",1.0) then return false end
+	local direction=horizontal.Magnitude>.15 and horizontal.Unit or flat(hrp.CFrame.LookVector).Unit
+	if horizontal.Magnitude>.4 and direction:Dot(flat(hrp.CFrame.LookVector).Unit)<.35 then
+		actionRemote:FireClient(player,"Notice","FACE THE BALL TO COLLECT")
+		return true
+	end
+	local offset=CFrame.new(hrp.CFrame:PointToObjectSpace(ball.Position))
+	if owner~=player then possess(player,offset) end
+	if owner~=player or not controlWeld then return false end
+	keeperMotors=Dive.GetMotors(char)
+	local now=workspace:GetServerTimeNow()
+	keeperPickup={Started=now,Offset=offset}
+	keeperHoldUntil=now+Keeper.PickupDuration+Keeper.HoldSeconds
+	charges[player]=nil
+	pendingVolleys[player]=nil
+	char:SetAttribute("STRIKE_PickupDirection",direction)
+	char:SetAttribute("STRIKE_PickupAt",now)
+	char:SetAttribute("STRIKE_KeeperHold",true)
+	char:SetAttribute("STRIKE_HoldUntil",keeperHoldUntil)
+	hum.WalkSpeed=0
+	hum.JumpPower=0
+	actionRemote:FireClient(player,"Notice","BALL COLLECTED")
+	return true
+end
+
 local function beginSave(player, requestedDirection)
 
 	local char, hrp, hum = getCharacter(player)
 
-	if not char then return end
+	if not char or char:GetAttribute("STRIKE_PickupAt") or char:GetAttribute("STRIKE_PuntAt") then return end
 	if owner then return end
 
 	if keeperWindows[player] then
@@ -3184,7 +3243,8 @@ actionRemote.OnServerEvent:Connect(function(
 		skill(player)
 
 	elseif action == "Keeper" then
-
+		local assisted = typeof(aim) ~= "string" or aim == "Auto"
+		if assisted and tryKeeperPickup(player) then return end
 		beginSave(player, aim)
 
 	elseif action == "Role" then
@@ -3529,7 +3589,7 @@ RunService.Heartbeat:Connect(function()
 -- KEEPER HAND-POSSESSION LIMIT
 	--------------------------------------------------
 
-	if owner and character
+	if owner and character and root and root.Parent
 		and character:GetAttribute(
 			"STRIKE_KeeperHold"
 		) then
