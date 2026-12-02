@@ -157,6 +157,7 @@ local function inputAvailable()
 
 	return windowFocused
 		and not player:GetAttribute("STRIKE_MenuOpen")
+		and not player:GetAttribute("STRIKE_ReplayActive")
 		and not GuiService.MenuIsOpen
 		and UIS:GetFocusedTextBox() == nil
 end
@@ -816,6 +817,7 @@ end
 --------------------------------------------------
 
 local function beginCharge(actionName, shotCurve)
+	if ball:GetAttribute("STRIKE_MatchLocked") then return end
 
 	if not inputAvailable() then return end
 
@@ -1168,7 +1170,10 @@ RunService:BindToRenderStep(
 		dt = math.min(dt, 0.05)
 
 		local root, char, hum = getCharacter()
-		local menu = player:GetAttribute("STRIKE_MenuOpen")==true
+		local match=RS:FindFirstChild("STRIKE_Match")
+		local phase=match and match:GetAttribute("Phase")
+		local replay=player:GetAttribute("STRIKE_ReplayActive")==true
+		local menu = player:GetAttribute("STRIKE_MenuOpen")==true or replay
 		gui.Enabled = not menu
 		if menu then
 			rightMouseHeld=false
@@ -1180,10 +1185,18 @@ RunService:BindToRenderStep(
 			local keeper = player:GetAttribute("STRIKE_Role") == "Goalkeeper"
 			for _, name in ipairs({"STRIKE_StraightShot","STRIKE_LeftCurve","STRIKE_RightCurve","STRIKE_SprintAction"}) do
 				local button = CAS:GetButton(name)
-				if button then button.Visible = not keeper and not menu and (player:GetAttribute("STRIKE_Position") or "")~="" end
+				if button then button.Visible = not keeper and not menu and phase=="Playing" and (player:GetAttribute("STRIKE_Position") or "")~="" end
 			end
 		end
 
+		if replay then
+			player:SetAttribute("STRIKE_MouseLocked",false)
+			UIS.MouseBehavior=Enum.MouseBehavior.Default
+			UIS.MouseIconEnabled=true
+			hideTrajectory() hideLanding() powerGui.Enabled=false
+			cameraInitialized=false
+			return
+		end
 		local camera = workspace.CurrentCamera
 
 		if not root or not camera then
@@ -1206,7 +1219,7 @@ RunService:BindToRenderStep(
 
 		updateCamera(root, char, dt)
 
-		if charging and (not inputAvailable() or char:GetAttribute("STRIKE_PickupAt") or (primaryAction == "KeeperTouchPunt" and not char:GetAttribute("STRIKE_KeeperHold"))) then
+		if charging and (ball:GetAttribute("STRIKE_MatchLocked") or not inputAvailable() or char:GetAttribute("STRIKE_PickupAt") or (primaryAction == "KeeperTouchPunt" and not char:GetAttribute("STRIKE_KeeperHold"))) then
 			cancelCharge()
 		end
 
