@@ -1198,7 +1198,7 @@ remote.OnServerEvent:Connect(function(
 		-- Clients cannot directly request arbitrary speed.
 
 		local power = math.clamp(
-			(now - started) / Physics.ChargeTime,
+			(now - started) / (Physics.ChargeTime * (player:GetAttribute("STRIKE_Style")=="Finesse Expert" and .88 or player:GetAttribute("STRIKE_Style")=="Power Shot" and 1.08 or 1)),
 			0, 1
 		)
 
@@ -2377,7 +2377,7 @@ local function tryKeeperPickup(player)
 	params.FilterDescendantsInstances={char,ball}
 	params.RespectCanCollide=true
 	if workspace:Raycast(hrp.Position,delta,params) then return false end
-	if not useCooldown(player,"Pickup",1.0) then return false end
+	if not useCooldown(player,"Pickup",player:GetAttribute("STRIKE_Style")=="Sweeper Keeper" and .78 or 1.0) then return false end
 	local direction=horizontal.Magnitude>.15 and horizontal.Unit or flat(hrp.CFrame.LookVector).Unit
 	if horizontal.Magnitude>.4 and direction:Dot(flat(hrp.CFrame.LookVector).Unit)<.35 then
 		actionRemote:FireClient(player,"Notice","FACE THE BALL TO COLLECT")
@@ -2416,7 +2416,7 @@ local function beginSave(player, requestedDirection)
 		local age = workspace:GetServerTimeNow()
 			- state.Started
 
-		if age >= Dive.Duration - 0.45 then
+		if age >= Dive.Duration - (player:GetAttribute("STRIKE_Style")=="Sweeper Keeper" and .55 or .45) then
 
 			state.BufferedDirection = requestedDirection
 			state.Buffered = true
@@ -3196,7 +3196,7 @@ actionRemote.OnServerEvent:Connect(function(
 		if player.Character then paintCharacter(player,player.Character) end
 		return
 	elseif action == "SelectStyle" then
-		if typeof(aim)~="string" or not table.find(STYLES,aim) or owner==player then return end
+		if typeof(aim)~="string" or not table.find(STYLES,aim) or owner==player or charges[player] then return end
 		local selected=(player:GetAttribute("STRIKE_Position") or "")~=""
 		if selected and ((player:GetAttribute("STRIKE_Role")=="Goalkeeper" and aim~="Balanced" and aim~="Sweeper Keeper") or (player:GetAttribute("STRIKE_Role")~="Goalkeeper" and aim=="Sweeper Keeper")) then return end
 		if selected and not useCooldown(player,"Style",12) then return end
