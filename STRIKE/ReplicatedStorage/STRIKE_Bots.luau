@@ -2,8 +2,9 @@
 local Players=game:GetService("Players")
 local StarterPlayer=game:GetService("StarterPlayer")
 local Bots={}
+local Dive=require(script.Parent:WaitForChild("STRIKE_KeeperDive"))
 local slots={ST={0,12},LW={-42,24},RW={42,24},CM={0,48},LB={-38,92},CB={0,100},RB={38,92},GK={0,148}}
-local order={"ST","LW","RW","CM","LB","CB","RB","GK"}
+local order={"GK"}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 function Bots.New(pitch,ball,blue,red,ground,kick)
  local old=pitch:FindFirstChild("STRIKE_Bots") if old then old:Destroy() end
@@ -56,95 +57,73 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     end
    end
   end
-  if now<self.NextThink then return end
-  self.NextThink=now+.12
-  local nearest={}
-  local humans={}
-  for _,p in ipairs(Players:GetPlayers()) do
-   local c=p.Character local h=c and c:FindFirstChildOfClass("Humanoid") local root=c and c:FindFirstChild("HumanoidRootPart")
-   if root and h and h.Health>0 and (p:GetAttribute("STRIKE_Position") or "")~="" then table.insert(humans,{Root=root,Team=p.Team}) end
-  end
-  local humanClose=false
-  for _,h in ipairs(humans) do if flat(h.Root.Position-ball.Position).Magnitude<5 then humanClose=true break end end
-  local calls={}
-  for _,p in ipairs(Players:GetPlayers()) do
-   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   if root and (p:GetAttribute("STRIKE_Position") or "")~="" and (p:GetAttribute("STRIKE_PassCallUntil") or 0)>workspace:GetServerTimeNow() then calls[p.Team]=root end
-  end
   for _,b in pairs(self.List) do
-   if b.Slot~="GK" then
-    local d=flat(ball.Position-b.Root.Position).Magnitude
-    if not nearest[b.Team] or d<nearest[b.Team].D then nearest[b.Team]={Bot=b,D=d} end
+   local root,hum=b.Root,b.Hum
+   local pos=root.Position
+   if phase~="Playing" then
+    b.Dive=nil b.Plan=nil b.Model:SetAttribute("STRIKE_Diving",false)
+    hum.WalkSpeed=0 hum:Move(Vector3.zero)
+    continue
    end
-  end
-  for _,b in pairs(self.List) do
-   if phase~="Playing" then b.Hum:Move(Vector3.zero) b.Hum.WalkSpeed=0 continue end
-   local pos=b.Root.Position local bp=ball.Position
-   local delta=flat(bp-pos) local dist=delta.Magnitude
-   local s=slots[b.Slot]
-   local target=Vector3.new(s[1]+math.clamp(bp.X*.28,-19,19),pos.Y,b.Sign*s[2]+math.clamp(bp.Z*.45,-65,65))
-   local humanNear=false
-   for _,p in ipairs(b.Team:GetPlayers()) do
-    local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-    if r and (p:GetAttribute("STRIKE_Position") or "")~="" and flat(r.Position-bp).Magnitude<6 then humanNear=true break end
+   local bp,v=ball.Position,ball.AssemblyLinearVelocity
+   local forward=Vector3.new(0,0,-b.Sign)
+   local right=forward:Cross(Vector3.yAxis)
+   if b.Dive then
+    local d=b.Dive local age=now-d.Start
+    hum.WalkSpeed=0 hum:Move(Vector3.zero)
+    if age>=Dive.Duration then
+     b.Dive=nil b.Model:SetAttribute("STRIKE_Diving",false) b.NextKick=now+.7
+    else
+     local speed=Dive.Motion(age)*d.Profile.SideSpeed
+     local current=root.AssemblyLinearVelocity
+     root.AssemblyLinearVelocity=right*d.Side*speed+forward*2+Vector3.new(0,current.Y,0)
+     if not d.Launched and age>=Dive.LaunchTime then
+      d.Launched=true root:ApplyImpulse(Vector3.yAxis*root.AssemblyMass*d.Profile.Lift)
+     end
+     if not owner and not d.Saved and age>=Dive.ContactStart and age<=Dive.ContactEnd then
+      local hands=Dive.Hands(root.CFrame,d.Motors,d.Level,d.Side,age)
+      for _,hand in pairs(hands) do
+       if (hand-bp).Magnitude<=ball.Size.X/2+.45 and bp.Z*b.Sign<158+ball.Size.X/2 then
+        if kick(b,(forward+right*d.Side*.65).Unit,.32,nil,nil) then d.Saved=true end
+        break
+       end
+      end
+     end
+    end
+    continue
    end
-   local pressing=nearest[b.Team] and nearest[b.Team].Bot==b and (not owner or owner.Team~=b.Team)
-   if b.Slot=="GK" then
-    target=Vector3.new(math.clamp(bp.X*.55,-11,11),pos.Y,b.Sign*148)
-    if bp.Z*b.Sign>126 and math.abs(bp.X)<30 and not owner then target=bp end
-   elseif pressing and not (humanNear and not owner) then target=bp+flat(ball.AssemblyLinearVelocity)*.12
-   elseif owner and owner.Team==b.Team then target+=Vector3.new(0,0,-b.Sign*18) end
-   target=Vector3.new(math.clamp(target.X,-76,76),pos.Y,math.clamp(target.Z,-155,155))
-   b.Hum.WalkSpeed=pressing and 16 or 13
-   b.Hum:MoveTo(target)
-   local eligible=not (humanClose and not owner and b.Slot~="GK") and dist<(owner and 1.65 or 2.4)
-   if not eligible then b.ContactSince=nil elseif not b.ContactSince then b.ContactSince=now end
-   if eligible and now-(b.ContactSince or now)>=(owner and .65 or .35) and bp.Y-ground()< (b.Slot=="GK" and 5 or 1.9) and now>=b.NextKick and (not owner or owner.Team~=b.Team) then
-    local goal=Vector3.new(math.random(-8,8),ground(),-b.Sign*158)
-    local aim=goal-bp
-    local power=.78
-    local requested=calls[b.Team]
-    local passTarget=nil
-    local function clearLane(target)
-     local d=flat(target-bp)
-     if d.Magnitude<.1 then return false end
-     for _,h in ipairs(humans) do
-      if h.Team~=b.Team then local v=flat(h.Root.Position-bp) local t=v:Dot(d)/d:Dot(d) if t>.08 and t<.95 and (v-d*t).Magnitude<2.8 then return false end end
-     end
-     for _,o in pairs(self.List) do
-      if o.Team~=b.Team then
-       local v=flat(o.Root.Position-bp) local t=v:Dot(d)/d:Dot(d)
-       if t>.08 and t<.95 and (v-d*t).Magnitude<2.8 then return false end
+   local target=Vector3.new(math.clamp(bp.X*.25,-5,5),pos.Y,b.Sign*155)
+   hum.WalkSpeed=8
+   hum:MoveTo(target)
+   if owner or now<b.NextKick then b.Plan=nil continue end
+   local toward=v.Z*b.Sign
+   local t=(155-bp.Z*b.Sign)/math.max(toward,.01)
+   if toward>12 and t>.12 and t<1.1 then
+    local predicted=bp+v*t-Vector3.yAxis*21*t*t
+    if math.abs(predicted.X)<13 and predicted.Y-ground()<9 and predicted.Y-ground()>-.5 then
+     if not b.Plan then b.Plan={At=now+.20+math.random()*.14,Miss=math.random()<.18} end
+     if now>=b.Plan.At and not b.Plan.Miss then
+      local lateral=(predicted-pos):Dot(right)
+      local height=predicted.Y-ground()
+      local level=height<2.3 and "Low" or height<5.1 and "Middle" or "High"
+      local side=lateral<0 and -1 or 1
+      local profile=Dive.Profiles[level]
+      if profile then
+       root.CFrame=CFrame.lookAt(pos,pos+forward)
+       b.Dive={Start=now,Level=level,Side=side,Profile=profile,Motors=Dive.GetMotors(b.Model)}
+       b.Model:SetAttribute("STRIKE_DiveLevel",level)
+       b.Model:SetAttribute("STRIKE_DiveSide",side)
+       b.Model:SetAttribute("STRIKE_DiveAt",workspace:GetServerTimeNow())
+       b.Model:SetAttribute("STRIKE_Diving",true)
+       b.Plan=nil
       end
      end
-     return true
+    else b.Plan=nil end
+   else
+    b.Plan=nil
+    if flat(bp-pos).Magnitude<2.1 and v.Magnitude<12 and bp.Y-ground()<1.8 then
+     if kick(b,forward,.38,nil,nil) then b.NextKick=now+2 end
     end
-    if requested and flat(requested.Position-bp).Magnitude>4 and flat(requested.Position-bp).Magnitude<85 and clearLane(requested.Position) then
-     passTarget=requested
-     aim=requested.Position+flat(requested.AssemblyLinearVelocity)*.35-bp
-     power=math.clamp(flat(aim).Magnitude/110,.15,.48)
-    elseif math.abs(goal.Z-bp.Z)>48 and (self.PassStreak or 0)<2 then
-     local best,score
-     for _,p in ipairs(b.Team:GetPlayers()) do
-      local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-      if r and (p:GetAttribute("STRIKE_Position") or "")~="" then
-       local d=flat(r.Position-bp).Magnitude
-       local value=(bp.Z-r.Position.Z)*b.Sign-d*.25
-       if d>8 and d<70 and value>0 and clearLane(r.Position) and (not score or value>score) then best,score=r.Position,value end
-      end
-     end
-     for _,other in pairs(self.List) do
-      if other~=b and other.Team==b.Team then
-       local d=flat(other.Root.Position-bp).Magnitude
-       local value=(bp.Z-other.Root.Position.Z)*b.Sign-d*.25
-       if d>8 and d<65 and value>0 and clearLane(other.Root.Position) and (not score or value>score) then best,score=other.Root.Position,value end
-      end
-     end
-     if best then aim=best-bp power=math.clamp(flat(aim).Magnitude/85,.25,.55) self.PassStreak=(self.PassStreak or 0)+1 else power=.55 self.PassStreak=0 end
-    else self.PassStreak=0
-    end
-    local dir=flat(aim)
-    if dir.Magnitude>.1 and kick(b,dir.Unit,power,owner,passTarget) then b.NextKick=now+3.2 b.ContactSince=nil self.NextThink=now+.22 b.Model:SetAttribute("STRIKE_ShotAt",workspace:GetServerTimeNow()) end
    end
   end
  end
