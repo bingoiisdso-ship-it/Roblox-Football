@@ -106,13 +106,101 @@ function Stadium.Build(pitch)
    part(scenery,"DistantBuilding",Vector3.new(rng:NextNumber(14,25),h,rng:NextNumber(15,25)),CFrame.new(x,y+h/2,z),Color3.fromRGB(99,121,135),Enum.Material.SmoothPlastic,false)
   end
  end
+ -- Broadcast-grade pitch striping, premium concourse, crowd blocks and roof trusses.
+ local field=Instance.new("Folder",root) field.Name="PitchFinish"
+ for i=0,15 do
+  local stripe=part(field,"MownGrass",Vector3.new(160,.008,15),CFrame.new(0,y+.005,-120+7.5+i*15),i%2==0 and Color3.fromRGB(70,123,74) or Color3.fromRGB(61,113,66),Enum.Material.Grass,false)
+  stripe.CastShadow=false
+ end
+ local premium=Instance.new("Folder",root) premium.Name="BroadcastArchitecture"
+ local crowd=Instance.new("Folder",root) crowd.Name="CrowdSilhouettes"
+ local palette={Color3.fromRGB(202,211,219),Color3.fromRGB(54,91,146),Color3.fromRGB(183,66,71),Color3.fromRGB(36,43,50),Color3.fromRGB(203,179,106),Color3.fromRGB(110,133,152)}
+ local function beamBetween(parent,name,a,b,w,h,color)
+  local p=part(parent,name,Vector3.new(w,h,(b-a).Magnitude),CFrame.lookAt((a+b)/2,b),color,Enum.Material.Metal,false)
+  return p
+ end
+ local function surface(p,face,value,color,name)
+  local sg=Instance.new("SurfaceGui",p) sg.Face=face sg.CanvasSize=Vector2.new(900,220) sg.LightInfluence=.25
+  local l=Instance.new("TextLabel",sg) l.Name=name or "Display" l.BackgroundTransparency=1 l.Size=UDim2.fromScale(1,1) l.Text=value l.TextScaled=true l.Font=Enum.Font.GothamBlack l.TextColor3=color
+  return l
+ end
+ for _,sign in ipairs({-1,1}) do
+  -- Lower and upper concourse fascia with continuous railings.
+  part(premium,"SideConcourse",Vector3.new(5,1.1,252),CFrame.new(sign*103,y+1,0),dark,Enum.Material.Concrete,false)
+  part(premium,"EndConcourse",Vector3.new(198,1.1,5),CFrame.new(0,y+1,sign*147),dark,Enum.Material.Concrete,false)
+  for _,z in ipairs({-124,-76,-26,26,76,124}) do
+   for row=1,8 do
+    part(premium,"AisleStep",Vector3.new(3.5,.16,3.1),CFrame.new(sign*(105+row*3.5),y+row*1.55+.12,z),Color3.fromRGB(154,161,164),Enum.Material.Concrete,false)
+   end
+   beamBetween(premium,"AisleRail",Vector3.new(sign*108,y+2.4,z),Vector3.new(sign*133,y+13.7,z),.11,.11,white)
+  end
+  for _,x in ipairs({-90,-30,30,90}) do
+   for row=1,8 do
+    part(premium,"EndAisleStep",Vector3.new(3.2,.16,3.5),CFrame.new(x,y+row*1.55+.12,sign*(149+row*3.5)),Color3.fromRGB(154,161,164),Enum.Material.Concrete,false)
+   end
+  end
+  for z=-120,120,30 do
+   local a=Vector3.new(sign*132,y+23,z)
+   local b=Vector3.new(sign*106,y+21,z)
+   beamBetween(premium,"RoofRib",a,b,.28,.4,steel)
+   beamBetween(premium,"DiagonalBrace",Vector3.new(sign*132,y+16.5,z),b,.22,.22,steel)
+  end
+  for x=-90,90,30 do
+   beamBetween(premium,"EndRoofRib",Vector3.new(x,y+23,sign*174),Vector3.new(x,y+21,sign*151),.28,.4,steel)
+  end
+  local fascia=part(premium,"ArenaFascia",Vector3.new(.35,2.0,252),CFrame.new(sign*105,y+20.9,0),dark,Enum.Material.Metal,false)
+  surface(fascia,sign==1 and Enum.NormalId.Left or Enum.NormalId.Right,"S T R I K E     /     U N S C R I P T E D     F O O T B A L L",white)
+  local screen=part(premium,"ScoreboardScreen",Vector3.new(27,8,.6),CFrame.new(0,y+19,sign*151),dark,Enum.Material.SmoothPlastic,false)
+  surface(screen,sign==1 and Enum.NormalId.Front or Enum.NormalId.Back,"STRIKE   0 — 0",Color3.fromRGB(193,243,87),"StadiumScore")
+  local surround=part(premium,"ScoreboardFrame",Vector3.new(28,8.8,.35),CFrame.new(0,y+19,sign*151.5),steel,Enum.Material.Metal,false)
+  for _,x in ipairs({-42,42}) do
+   local tunnel=part(premium,"TunnelPortal",Vector3.new(12,5.5,.45),CFrame.new(x,y+2.75,sign*148.5),dark,Enum.Material.Concrete,false)
+   surface(tunnel,sign==1 and Enum.NormalId.Front or Enum.NormalId.Back,"PLAYERS  /  STAFF",white)
+  end
+  -- Low-detail spectator silhouettes in clusters, static for mobile performance.
+  for row=2,8,2 do
+   for section=-2,2 do
+    for cluster=-2,2 do
+     local x=sign*(105+row*3.5)
+     local z=section*50+cluster*8
+     local h=rng:NextNumber(.7,1.05)
+     local body=part(crowd,"CrowdCluster",Vector3.new(.8,h,5.2),CFrame.new(x,y+row*1.55+.65+h/2,z),palette[rng:NextInteger(1,#palette)],nil,false)
+     body.CastShadow=false
+     local heads=part(crowd,"CrowdHeadCluster",Vector3.new(.54,.35,4.9),CFrame.new(x,y+row*1.55+.65+h+.15,z),Color3.fromRGB(154,120,98),nil,false)
+     heads.CastShadow=false
+    end
+   end
+   for section=-1,1 do
+    for cluster=-2,2 do
+     local z=sign*(149+row*3.5)
+     local x=section*59+cluster*9
+     local body=part(crowd,"EndCrowdCluster",Vector3.new(5.5,.85,.8),CFrame.new(x,y+row*1.55+1.05,z),palette[rng:NextInteger(1,#palette)],nil,false) body.CastShadow=false
+    end
+   end
+  end
+  for _,z in ipairs({-118,118}) do
+   local x=sign*80
+   part(field,"CornerFlagPole",Vector3.new(.10,3.8,.10),CFrame.new(x,y+1.9,z),white,Enum.Material.Metal,false)
+   part(field,"CornerFlag",Vector3.new(1.25,.68,.065),CFrame.new(x-sign*.62,y+3.35,z),Color3.fromRGB(193,243,87),Enum.Material.Fabric,false)
+  end
+ end
+ -- Detailed technical areas outside touchlines, clear of restart locations.
+ for _,sign in ipairs({-1,1}) do
+  for _,z in ipairs({-26,26}) do
+   local x=sign*94
+   part(premium,"DugoutBase",Vector3.new(4.5,.18,17),CFrame.new(x,y+.1,z),steel,Enum.Material.Concrete,false)
+   part(premium,"DugoutBench",Vector3.new(1.3,.55,14),CFrame.new(x+sign*.5,y+.65,z),Color3.fromRGB(51,67,86),nil,false)
+   part(premium,"DugoutBack",Vector3.new(.2,3.2,16),CFrame.new(x+sign*2,y+1.8,z),steel,Enum.Material.Metal,false)
+   part(premium,"DugoutCanopy",Vector3.new(4.6,.22,17),CFrame.new(x,y+3.5,z),dark,Enum.Material.Metal,false)
+  end
+ end
  -- Restrained sunny broadcast lighting, no heavy post-processing.
- Lighting.ClockTime=15.2 Lighting.Brightness=2.4
+ Lighting.ClockTime=16.1 Lighting.Brightness=2.7
  Lighting.Ambient=Color3.fromRGB(125,133,144)
  Lighting.OutdoorAmbient=Color3.fromRGB(155,164,172)
  Lighting.GlobalShadows=true
  local grade=Lighting:FindFirstChild("STRIKE_StadiumGrade") or Instance.new("ColorCorrectionEffect")
- grade.Name="STRIKE_StadiumGrade" grade.Contrast=.035 grade.Saturation=.025 grade.Brightness=.015 grade.Parent=Lighting
+ grade.Name="STRIKE_StadiumGrade" grade.Contrast=.065 grade.Saturation=.035 grade.Brightness=.012 grade.Parent=Lighting
  return root
 end
 return Stadium
