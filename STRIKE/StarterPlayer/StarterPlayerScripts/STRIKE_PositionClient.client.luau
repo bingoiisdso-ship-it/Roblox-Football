@@ -64,8 +64,9 @@ end
 local function menuState(value)
  opened=value
  player:SetAttribute("STRIKE_MenuOpen",value)
- shade.Visible=value
- menuButton.Visible=not value
+ local replay=player:GetAttribute("STRIKE_ReplayActive")==true
+ shade.Visible=value and not replay
+ menuButton.Visible=not value and not replay
  local c=getControls()
  if c then if value then c:Disable() else c:Enable() end end
  if value then UIS.MouseBehavior=Enum.MouseBehavior.Default UIS.MouseIconEnabled=true end
@@ -214,7 +215,7 @@ end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.Tab)
 player:GetAttributeChangedSignal("STRIKE_Position"):Connect(function() if selected() then menuState(false) end end)
 player:GetAttributeChangedSignal("STRIKE_Style"):Connect(function() if opened and current=="Styles" then show("Styles") end end)
 for key in pairs(Avatar.Default) do player:GetAttributeChangedSignal("STRIKE_Avatar"..key):Connect(function() if status then status.Text="Appearance saved for this session." end end) end
-player.CharacterAdded:Connect(function() if opened and current=="Athlete" then task.delay(.3,previewAthlete) end if opened or not selected() then menuState(true) end end)
+player.CharacterAdded:Connect(function() if opened and current=="Athlete" then task.delay(.3,previewAthlete) end menuState(opened or not selected()) end)
 local function refresh()
  local cam=workspace.CurrentCamera
  if cam then scale.Scale=math.min(1,cam.ViewportSize.X/950,cam.ViewportSize.Y/550) end
