@@ -1428,6 +1428,21 @@ local function updateRig(char, rig, dt)
 		end
 	end
 
+-- Overhead two-handed throw-in, smoothly returning to normal movement.
+	local throwAt=char:GetAttribute("STRIKE_ThrowAt")
+	local throwReady=char:GetAttribute("STRIKE_RestartKind")=="Throw-in"
+	local throwAge=typeof(throwAt)=="number" and workspace:GetServerTimeNow()-throwAt or 10
+	if throwReady or throwAge<.65 then
+		local windup=throwReady and Keeper.Ease((workspace:GetServerTimeNow()-(char:GetAttribute("STRIKE_RestartAt") or 0))/.35) or 1
+		local follow=throwReady and 0 or Keeper.Ease(throwAge/.28)
+		local weight=windup*(throwReady and 1 or 1-Keeper.Ease((throwAge-.28)/.37))
+		for _,side in ipairs({"Left","Right"}) do
+			actionPose(side.."Shoulder",166-96*follow,0,side=="Left" and -12 or 12,weight)
+			actionPose(side.."Elbow",48-37*follow,0,0,weight)
+		end
+		actionPose("Waist",-12+27*follow,0,0,weight)
+	end
+
 -- APPLY FINAL MOTOR TRANSFORMS
 	--------------------------------------------------
 
