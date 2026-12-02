@@ -602,7 +602,7 @@ RunService.RenderStepped:Connect(function(dt)
 		0,
 
 		(match:GetAttribute("EndTime") or now)
-		- now
+		- ((match:GetAttribute("PauseAt") or 0)>0 and match:GetAttribute("PauseAt") or now)
 	)
 
 	local seconds = math.ceil(remaining)
@@ -623,7 +623,8 @@ RunService.RenderStepped:Connect(function(dt)
 
 		phase == "Finished" and "FULL TIME"
 
-		or phase == "Goal" and "GOAL"
+		or phase == "Goal" and "REPLAY"
+		or phase == "Restart" and (match:GetAttribute("RestartKind") or "RESTART"):upper()
 
 		or "STRIKE"
 
@@ -660,7 +661,7 @@ RunService.RenderStepped:Connect(function(dt)
 
 	for _, actionName in ipairs({"STRIKE_Tackle","STRIKE_Header","STRIKE_Skill"}) do
 		local button = CAS:GetButton(actionName)
-		if button then button.Visible = not menu and role ~= "Goalkeeper" and (player:GetAttribute("STRIKE_Position") or "")~="" end
+		if button then button.Visible = not menu and phase=="Playing" and role ~= "Goalkeeper" and (player:GetAttribute("STRIKE_Position") or "")~="" end
 	end
 	local styleButton=CAS:GetButton("STRIKE_ChangeStyle")
 	if styleButton then styleButton.Visible=false end
