@@ -39,6 +39,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   b.Model:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,-b.Sign)))
   b.Root.AssemblyLinearVelocity=Vector3.zero b.Root.AssemblyAngularVelocity=Vector3.zero
   b.Hum:Move(Vector3.zero) b.NextKick=os.clock()+.8
+  b.Dive=nil b.Plan=nil b.Hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.Model:SetAttribute("STRIKE_DiveAt",nil)
  end
  function self:Reset() self.PassStreak=0 for _,b in pairs(self.List) do self:Place(b) end end
  function self:Step(now,phase,owner,dt)
@@ -61,7 +62,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    local root,hum=b.Root,b.Hum
    local pos=root.Position
    if phase~="Playing" then
-    b.Dive=nil b.Plan=nil b.Model:SetAttribute("STRIKE_Diving",false)
+    b.Dive=nil b.Plan=nil hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false)
     hum.WalkSpeed=0 hum:Move(Vector3.zero)
     continue
    end
@@ -72,7 +73,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     local d=b.Dive local age=now-d.Start
     hum.WalkSpeed=0 hum:Move(Vector3.zero)
     if age>=Dive.Duration then
-     b.Dive=nil b.Model:SetAttribute("STRIKE_Diving",false) b.NextKick=now+.7
+     b.Dive=nil hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.NextKick=now+.7
     else
      local speed=Dive.Motion(age)*d.Profile.SideSpeed
      local current=root.AssemblyLinearVelocity
@@ -82,8 +83,13 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      end
      if not owner and not d.Saved and age>=Dive.ContactStart and age<=Dive.ContactEnd then
       local hands=Dive.Hands(root.CFrame,d.Motors,d.Level,d.Side,age)
-      for _,hand in pairs(hands) do
-       if (hand-bp).Magnitude<=ball.Size.X/2+.45 and bp.Z*b.Sign<158+ball.Size.X/2 then
+      local previous=d.LastHands or hands
+      local lastBall=d.LastBall or bp
+      d.LastHands=hands d.LastBall=bp
+      for name,hand in pairs(hands) do
+       local a=(previous[name] or hand)-lastBall local z=hand-bp local delta=z-a
+       local t=math.clamp(-a:Dot(delta)/math.max(delta:Dot(delta),.0001),0,1)
+       if (a+delta*t).Magnitude<=ball.Size.X/2+.45 and bp.Z*b.Sign<158+ball.Size.X/2 then
         if kick(b,(forward+right*d.Side*.65).Unit,.32,nil,nil) then d.Saved=true end
         break
        end
@@ -109,6 +115,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
       local side=lateral<0 and -1 or 1
       local profile=Dive.Profiles[level]
       if profile then
+       hum.AutoRotate=false
        root.CFrame=CFrame.lookAt(pos,pos+forward)
        b.Dive={Start=now,Level=level,Side=side,Profile=profile,Motors=Dive.GetMotors(b.Model)}
        b.Model:SetAttribute("STRIKE_DiveLevel",level)
