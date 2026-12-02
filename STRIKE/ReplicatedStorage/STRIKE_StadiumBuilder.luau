@@ -88,6 +88,24 @@ function Stadium.Build(pitch)
    end
   end
  end
+ -- Low-poly landscaping outside the covered stands, no gameplay colliders.
+ local scenery=Instance.new("Folder",root) scenery.Name="Surroundings"
+ local rng=Random.new(117)
+ for _,sign in ipairs({-1,1}) do
+  for i=-4,4 do
+   local x=sign*149
+   local z=i*35
+   part(scenery,"TreeTrunk",Vector3.new(.85,7,.85),CFrame.new(x,y+3.5,z),Color3.fromRGB(105,81,61),Enum.Material.Wood,false)
+   local crown=part(scenery,"TreeCrown",Vector3.new(6.2,8.5,6.2),CFrame.new(x,y+8,z),Color3.fromRGB(50,104,70),Enum.Material.Grass,false)
+   crown.Shape=Enum.PartType.Ball
+  end
+  for i=-4,4 do
+   local h=rng:NextNumber(18,43)
+   local x=i*35
+   local z=sign*(211+rng:NextNumber(0,20))
+   part(scenery,"DistantBuilding",Vector3.new(rng:NextNumber(14,25),h,rng:NextNumber(15,25)),CFrame.new(x,y+h/2,z),Color3.fromRGB(99,121,135),Enum.Material.SmoothPlastic,false)
+  end
+ end
  -- Restrained sunny broadcast lighting, no heavy post-processing.
  Lighting.ClockTime=15.2 Lighting.Brightness=2.4
  Lighting.Ambient=Color3.fromRGB(125,133,144)
