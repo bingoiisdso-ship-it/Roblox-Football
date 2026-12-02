@@ -294,6 +294,44 @@ function Stadium.Build(pitch)
  atmosphere.Name="STRIKE_NightAtmosphere" atmosphere.Density=.19 atmosphere.Offset=.1 atmosphere.Color=Color3.fromRGB(163,181,216) atmosphere.Decay=Color3.fromRGB(61,78,116) atmosphere.Glare=0 atmosphere.Haze=.45 atmosphere.Parent=Lighting
  local bloom=Lighting:FindFirstChild("STRIKE_NightBloom") or Instance.new("BloomEffect")
  bloom.Name="STRIKE_NightBloom" bloom.Intensity=.16 bloom.Size=20 bloom.Threshold=1.6 bloom.Parent=Lighting
+ -- Continuous structural infill, using final world dimensions (no scaling pass).
+ local structure=Instance.new("Folder",root) structure.Name="ContinuousStructure"
+ local concrete=Color3.fromRGB(91,101,116)
+ part(structure,"CityGround",Vector3.new(1100,4,1100),CFrame.new(0,y-4.1,0),Color3.fromRGB(55,65,72),Enum.Material.Concrete,true)
+ part(structure,"StadiumPlinth",Vector3.new(290,2,500),CFrame.new(0,y-1.12,0),concrete,Enum.Material.Concrete,true)
+ for _,sign in ipairs({-1,1}) do
+  for row=1,8 do
+   local h=row*1.55
+   local x=105+row*3.5
+   local z=(149+row*3.5)*4/3
+   -- Full width structural tiers underneath all aisle gaps.
+   part(structure,"SideTierCore",Vector3.new(3.5,h-.05,2*z),CFrame.new(sign*x,y+(h-.05)/2,0),concrete,Enum.Material.Concrete,true)
+   part(structure,"EndTierCore",Vector3.new(2*x,h-.05,3.5*4/3),CFrame.new(0,y+(h-.05)/2,sign*z),concrete,Enum.Material.Concrete,true)
+   for _,endSign in ipairs({-1,1}) do
+    -- Corner terrace bridges from the end of the original side seats to the end stand.
+    local startZ=164
+    local length=z-startZ+2.33
+    part(structure,"CornerSideTerrace",Vector3.new(3.5,h,length),CFrame.new(sign*x,y+h/2,endSign*(startZ+length/2)),concrete,Enum.Material.Concrete,true)
+    part(structure,"CornerSideSeat",Vector3.new(1.6,.55,length-.2),CFrame.new(sign*(x+.45),y+h+.26,endSign*(startZ+length/2)),navy,nil,false)
+    part(structure,"CornerEndTerrace",Vector3.new(x-86,h,4.65),CFrame.new(sign*(86+(x-86)/2),y+h/2,endSign*z),concrete,Enum.Material.Concrete,true)
+    part(structure,"CornerEndSeat",Vector3.new(x-86-.2,.55,2.1),CFrame.new(sign*(86+(x-86)/2),y+h+.26,endSign*(z+.6)),navy,nil,false)
+   end
+  end
+  -- Close the rear wall continuously and connect the roof around the bowl.
+  part(structure,"SideRearWall",Vector3.new(1,24,480),CFrame.new(sign*138,y+12,0),navy,Enum.Material.Concrete,true)
+  part(structure,"EndRearWall",Vector3.new(276,24,1),CFrame.new(0,y+12,sign*240),navy,Enum.Material.Concrete,true)
+  for _,endSign in ipairs({-1,1}) do
+   part(structure,"ConnectedCornerCanopy",Vector3.new(32,.8,82),CFrame.new(sign*120,y+23,endSign*209),navy,Enum.Material.Metal,false)
+  end
+ end
+ for _,p in ipairs(night:GetChildren()) do
+  if p.Name=="CornerRoof" then p:Destroy() end
+ end
+ Lighting.Ambient=Color3.fromRGB(145,151,165)
+ Lighting.OutdoorAmbient=Color3.fromRGB(145,155,175)
+ Lighting.ExposureCompensation=.25
+ bloom.Intensity=.07 bloom.Threshold=2.5
+ grade.Contrast=.035
  return root
 end
 return Stadium
