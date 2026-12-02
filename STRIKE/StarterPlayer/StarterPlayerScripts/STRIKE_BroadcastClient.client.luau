@@ -54,6 +54,8 @@ local voted=false
 local chargeAt
 local activeTouch
 local history={}
+local lastScore=""
+local lastScoreRefresh=0
 local lastSample=0
 local function pathOf(obj,root)
  local names={}
@@ -108,12 +110,13 @@ local function finishReplay()
  replayPanel.Visible=false replayTag.Visible=false
  table.clear(history)
 end
-local function startReplay(id,frames,scorer,sign,message,at)
+local function startReplay(id,frames,scorer,sign,message,at,eligible)
  finishReplay()
  if type(frames)~="table" or #frames<2 then return end
  local folder=Instance.new("Folder",workspace) folder.Name="STRIKE_LocalReplay"
  local r={Id=id,Frames=frames,History=table.clone(history),Started=at,Sign=sign,Folder=folder,Hidden={},Guis={},Ghosts={}}
  replay=r voted=false
+ r.CanVote=type(eligible)=="table" and table.find(eligible,player.UserId)~=nil
  local ghostBall=ball:Clone()
  ghostBall:ClearAllChildren() ghostBall.Anchored=true ghostBall.CanCollide=false ghostBall.CanTouch=false ghostBall.CanQuery=false
  ghostBall.LocalTransparencyModifier=0 ghostBall.Parent=folder r.Ball=ghostBall
@@ -148,7 +151,7 @@ remote.OnClientEvent:Connect(function(action,...)
  elseif action=="ReplayEnd" then finishReplay() end
 end)
 local function vote()
- if not replay or voted then return end
+ if not replay or voted or not replay.CanVote then return end
  voted=true remote:FireServer("ReplaySkip",replay.Id)
 end
 skip.Activated:Connect(vote)
@@ -200,9 +203,27 @@ end)
 Run:BindToRenderStep("STRIKE_BroadcastCamera",Enum.RenderPriority.Camera.Value+20,function(dt)
  local now=workspace:GetServerTimeNow()
  local phase=state:GetAttribute("Phase")
+ if now-lastScoreRefresh>=1 then
+  lastScoreRefresh=now
+  local score="STRIKE   "..tostring(state:GetAttribute("BlueScore") or 0).." — "..tostring(state:GetAttribute("RedScore") or 0)
+  if score~=lastScore then lastScore=score end
+  local stadium=pitch:FindFirstChild("STRIKE_Stadium")
+  local architecture=stadium and stadium:FindFirstChild("BroadcastArchitecture")
+  if architecture then
+   for _,part in ipairs(architecture:GetChildren()) do
+    if part.Name=="ScoreboardScreen" then
+     local display=part:FindFirstChild("StadiumScore",true)
+     if display and display:IsA("TextLabel") then display.Text=score end
+    end
+   end
+  end
+ end
  if not replay and (phase=="Playing" or phase=="Goal") then record(now) end
  local r=replay
  if r then
+  for _,p in ipairs(Players:GetPlayers()) do
+   if p.Character then for _,o in ipairs(p.Character:GetDescendants()) do hideLive(r,o) end end
+  end
   local elapsed=math.max(0,now-r.Started)
   local progress=math.clamp(elapsed/Rules.ReplayDuration,0,1)
   local t=r.Frames[1].Time+(r.Frames[#r.Frames].Time-r.Frames[1].Time)*progress
@@ -238,8 +259,8 @@ Run:BindToRenderStep("STRIKE_BroadcastCamera",Enum.RenderPriority.Camera.Value+2
     camera.FieldOfView=58
    end
   end
-  skip.Text=(voted and "VOTED" or "SKIP REPLAY").."  /  "..tostring(state:GetAttribute("ReplayVotes") or 0).."/"..tostring(state:GetAttribute("ReplayTotal") or 0)
-  skip.Active=not voted
+  skip.Text=(not r.CanVote and "WATCHING" or voted and "VOTED" or "SKIP REPLAY").."  /  "..tostring(state:GetAttribute("ReplayVotes") or 0).."/"..tostring(state:GetAttribute("ReplayTotal") or 0)
+  skip.Active=r.CanVote and not voted
  end
  local menu=player:GetAttribute("STRIKE_MenuOpen")
  local isRestart=phase=="Restart"
