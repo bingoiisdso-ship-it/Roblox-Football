@@ -5,7 +5,7 @@ local player=Players.LocalPlayer
 local gui=Instance.new("ScreenGui")
 gui.Name="STRIKE_CareerCards" gui.ResetOnSpawn=false gui.DisplayOrder=155 gui.IgnoreGuiInset=true gui.Parent=player:WaitForChild("PlayerGui")
 local holder=Instance.new("Frame",gui)
-holder.BackgroundTransparency=1 holder.AnchorPoint=Vector2.new(0,.5) holder.Position=UDim2.new(0,20,.48,0) holder.Size=UDim2.fromOffset(390,330)
+holder.BackgroundTransparency=1 holder.AnchorPoint=Vector2.new(0,1) holder.Position=UDim2.new(0,20,1,-20) holder.Size=UDim2.fromOffset(390,330)
 local scale=Instance.new("UIScale",holder)
 local tiers={
  {"BRONZE",0xB67B48,0x43291C},{"SILVER",0xD2DCE7,0x45576A},{"GOLD",0xF6D06A,0x745018},{"PLATINUM",0xA5EEE5,0x285C66},{"DIAMOND",0x8FCAFF,0x263B87},{"WORLD CHAMPION",0xF4CF7B,0x382451},{"TOP 100",0xA9EF68,0x213F28},{"TOP 50",0x62E9FF,0x163D69},{"TOP 25",0xCB9AFF,0x4B2375},{"TOP 10",0xFF8C8C,0x711C37},{"TOP 5",0xFFDA74,0x653715},{"TOP 3",0xFFF0C0,0x44365E}}
@@ -23,7 +23,7 @@ local function label(parent,value,x,y,w,h,size,c)
 end
 local function card(d,assist)
  local i=tier(d) local t=tiers[i] local accent,base=color(t[2]),color(t[3])
- local f=Instance.new("Frame",holder) f.Size=UDim2.fromOffset(assist and 145 or 220,assist and 225 or 320) f.Position=UDim2.fromOffset(assist and 232 or 0,assist and 65 or 0) f.BackgroundColor3=base f.BorderSizePixel=0 f.ClipsDescendants=true
+ local f=Instance.new("Frame",holder) f.Size=UDim2.fromOffset(assist and 145 or 220,assist and 225 or 320) f.Position=UDim2.fromOffset(assist and 232 or 0,assist and 95 or 0) f.BackgroundColor3=base f.BorderSizePixel=0 f.ClipsDescendants=true
  local corner=Instance.new("UICorner",f) corner.CornerRadius=UDim.new(0,i>=6 and 18 or 9)
  local stroke=Instance.new("UIStroke",f) stroke.Color=accent stroke.Thickness=i>=7 and 3 or 2
  local grad=Instance.new("UIGradient",f) grad.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(110,110,135)) grad.Rotation=35
@@ -57,5 +57,5 @@ RS:WaitForChild("STRIKE_Actions").OnClientEvent:Connect(function(kind,id,frames,
  elseif kind=="ReplayEnd" and active==id then clear() end
 end)
 game:GetService("RunService").RenderStepped:Connect(function()
- local cam=workspace.CurrentCamera if cam then scale.Scale=math.min(1,cam.ViewportSize.X/850,cam.ViewportSize.Y/480) end
+ local cam=workspace.CurrentCamera if cam then scale.Scale=math.min(.85,cam.ViewportSize.X/1050,cam.ViewportSize.Y/620) end
 end)
