@@ -6,13 +6,13 @@ local C={}
 local keys={"Goals","Assists","Saves","Wins","XP","Tackles","Headers"}
 local sessions,ranks={},{}
 local function points(d) return d.Goals*5+d.Assists*4+d.Saves*3+d.Wins*12 end
-local function rating(d) return math.min(99,40+math.floor(59*(1-math.exp(-points(d)/650))+.5)) end
+local function rating(d) return math.min(99,40+math.floor(59*(1-math.exp(-points(d)/12000))+.5)) end
 local function publish(p,s)
  local d=s.data
  local ls=p:FindFirstChild("leaderstats")
  if ls then for _,k in ipairs(keys) do local v=ls:FindFirstChild(k) if not v then v=Instance.new("IntValue") v.Name=k v.Parent=ls end v.Value=d[k] end end
  p:SetAttribute("STRIKE_OVR",rating(d))
- p:SetAttribute("STRIKE_GlobalRank",ranks[tostring(p.UserId)] or 0)
+ p:SetAttribute("STRIKE_GlobalRank",(rating(d)>=95 and ranks[tostring(p.UserId)] or 0))
 end
 function C.Load(p)
  if sessions[p] then return end
@@ -59,7 +59,7 @@ local function save(p)
    publish(p,s)
   else warn("STRIKE career save failed",p.UserId) end
  end
- if points(s.data)>=100 then pcall(function() ordered:UpdateAsync(tostring(p.UserId),function(old) return math.max(old or 0,points(s.data)) end) end) end
+ if rating(s.data)>=95 then pcall(function() ordered:UpdateAsync(tostring(p.UserId),function(old) return math.max(old or 0,points(s.data)) end) end) end
  s.saving=false
 end
 Players.PlayerRemoving:Connect(function(p)
@@ -76,7 +76,7 @@ end)
 task.spawn(function()
  while true do
   local ok,pages=pcall(function() return ordered:GetSortedAsync(false,100) end)
-  if ok then table.clear(ranks) for i,row in ipairs(pages:GetCurrentPage()) do ranks[row.key]=i end for p,s in pairs(sessions) do publish(p,s) end end
+  if ok then table.clear(ranks) for i,row in ipairs(pages:GetCurrentPage()) do if row.value>=31000 then ranks[row.key]=i end end for p,s in pairs(sessions) do publish(p,s) end end
   task.wait(90)
  end
 end)
