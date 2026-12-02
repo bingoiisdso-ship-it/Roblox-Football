@@ -17,6 +17,23 @@ end
 local slots={ST={0,12},LW={-42,24},RW={42,24},CM={0,48},LB={-38,92},CB={0,100},RB={38,92},GK={0,plane}}
 local order={"GK"}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
+-- Continuous segment versus expanded keeper-local box.
+local function sweptBox(a,b,half)
+ local lo,hi=0,1
+ for _,axis in ipairs({"X","Y","Z"}) do
+  local d=b[axis]-a[axis]
+  if math.abs(d)<.00001 then
+   if math.abs(a[axis])>half[axis] then return false end
+  else
+   local t1=(-half[axis]-a[axis])/d
+   local t2=(half[axis]-a[axis])/d
+   lo=math.max(lo,math.min(t1,t2))
+   hi=math.min(hi,math.max(t1,t2))
+   if lo>hi then return false end
+  end
+ end
+ return true
+end
 function Bots.New(pitch,ball,blue,red,ground,kick)
  local old=pitch:FindFirstChild("STRIKE_Bots") if old then old:Destroy() end
  local folder=Instance.new("Folder",pitch) folder.Name="STRIKE_Bots"
@@ -62,7 +79,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   b.Model:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,-b.Sign)))
   b.Root.AssemblyLinearVelocity=Vector3.zero b.Root.AssemblyAngularVelocity=Vector3.zero
   b.Hum:Move(Vector3.zero) b.NextKick=os.clock()+.8
-  b.Dive=nil b.Plan=nil b.Roll=nil b.Hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.Model:SetAttribute("STRIKE_DiveAt",nil)
+  b.Dive=nil b.Plan=nil b.Roll=nil b.PreviousBall=nil b.PreviousRoot=nil b.Hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.Model:SetAttribute("STRIKE_DiveAt",nil)
  end
  function self:Reset() self.PassStreak=0 for _,b in pairs(self.List) do self:Place(b) end end
  function self:Step(now,phase,owner,dt)
@@ -91,6 +108,9 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     continue
    end
    local bp,v=ball.Position,ball.AssemblyLinearVelocity
+   local previousBall=b.PreviousBall or bp
+   local previousRoot=b.PreviousRoot or pos
+   b.PreviousBall=bp b.PreviousRoot=pos
    local shot=ball:GetAttribute("ShotTime") or 0
    if owner or (b.Roll and b.Roll.Shot~=shot) or v.Z*b.Sign< -2 then b.Roll=nil end
    if not owner and v.Z*b.Sign>3 and not b.Roll then
@@ -144,6 +164,21 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      if age>=Keeper.ContactTime then release(b,p.Velocity) b.NextKick=now+1.2 end
     else ball.CFrame=root.CFrame*offset end
     continue
+   end
+   -- Check the entire lower body before the animation-only hand test.
+   -- A missed probability roll still permits a goal.
+   if not owner and not ball.Anchored and b.Roll and b.Roll.Allowed and v.Z*b.Sign>0 and bp.Z*b.Sign<line then
+    local rad=ball.Size.X/2
+    local center=Vector3.new(pos.X,ground()+1.25,pos.Z)
+    local oldCenter=Vector3.new(previousRoot.X,ground()+1.25,previousRoot.Z)
+    local width=b.Dive and 2.5 or 1.65
+    local hit=sweptBox(previousBall-oldCenter,bp-center,Vector3.new(width+rad,1.25+rad,1.35+rad))
+    if hit and catch(b,now) then
+     b.Plan=nil
+     if b.Dive then b.Dive.Saved=true end
+     ball.CFrame=root.CFrame*Keeper.HoldOffset(b.Motors)
+     continue
+    end
    end
    if b.Dive then
     local d=b.Dive local age=now-d.Start
