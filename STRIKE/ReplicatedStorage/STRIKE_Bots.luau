@@ -39,7 +39,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   b.Root.AssemblyLinearVelocity=Vector3.zero b.Root.AssemblyAngularVelocity=Vector3.zero
   b.Hum:Move(Vector3.zero) b.NextKick=os.clock()+.8
  end
- function self:Reset() for _,b in pairs(self.List) do self:Place(b) end end
+ function self:Reset() self.PassStreak=0 for _,b in pairs(self.List) do self:Place(b) end end
  function self:Step(now,phase,owner,dt)
   if now>=self.NextRoster then
    self.NextRoster=now+1
@@ -59,7 +59,13 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   if now<self.NextThink then return end
   self.NextThink=now+.12
   local nearest={}
-  local opposingNear={}
+  local humans={}
+  for _,p in ipairs(Players:GetPlayers()) do
+   local c=p.Character local h=c and c:FindFirstChildOfClass("Humanoid") local root=c and c:FindFirstChild("HumanoidRootPart")
+   if root and h and h.Health>0 and (p:GetAttribute("STRIKE_Position") or "")~="" then table.insert(humans,{Root=root,Team=p.Team}) end
+  end
+  local humanClose=false
+  for _,h in ipairs(humans) do if flat(h.Root.Position-ball.Position).Magnitude<5 then humanClose=true break end end
   local calls={}
   for _,p in ipairs(Players:GetPlayers()) do
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -89,9 +95,11 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    elseif pressing and not (humanNear and not owner) then target=bp+flat(ball.AssemblyLinearVelocity)*.12
    elseif owner and owner.Team==b.Team then target+=Vector3.new(0,0,-b.Sign*18) end
    target=Vector3.new(math.clamp(target.X,-76,76),pos.Y,math.clamp(target.Z,-155,155))
-   b.Hum.WalkSpeed=pressing and 20 or 15
+   b.Hum.WalkSpeed=pressing and 16 or 13
    b.Hum:MoveTo(target)
-   if not (humanNear and not owner and b.Slot~="GK") and dist<(owner and 2.1 or 2.8) and bp.Y-ground()< (b.Slot=="GK" and 5 or 1.9) and now>=b.NextKick and (not owner or owner.Team~=b.Team) then
+   local eligible=not (humanClose and not owner and b.Slot~="GK") and dist<(owner and 1.65 or 2.4)
+   if not eligible then b.ContactSince=nil elseif not b.ContactSince then b.ContactSince=now end
+   if eligible and now-(b.ContactSince or now)>=(owner and .65 or .35) and bp.Y-ground()< (b.Slot=="GK" and 5 or 1.9) and now>=b.NextKick and (not owner or owner.Team~=b.Team) then
     local goal=Vector3.new(math.random(-8,8),ground(),-b.Sign*158)
     local aim=goal-bp
     local power=.78
@@ -100,6 +108,9 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     local function clearLane(target)
      local d=flat(target-bp)
      if d.Magnitude<.1 then return false end
+     for _,h in ipairs(humans) do
+      if h.Team~=b.Team then local v=flat(h.Root.Position-bp) local t=v:Dot(d)/d:Dot(d) if t>.08 and t<.95 and (v-d*t).Magnitude<2.8 then return false end end
+     end
      for _,o in pairs(self.List) do
       if o.Team~=b.Team then
        local v=flat(o.Root.Position-bp) local t=v:Dot(d)/d:Dot(d)
@@ -112,7 +123,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      passTarget=requested
      aim=requested.Position+flat(requested.AssemblyLinearVelocity)*.35-bp
      power=math.clamp(flat(aim).Magnitude/110,.15,.48)
-    elseif math.abs(goal.Z-bp.Z)>65 then
+    elseif math.abs(goal.Z-bp.Z)>48 and (self.PassStreak or 0)<2 then
      local best,score
      for _,p in ipairs(b.Team:GetPlayers()) do
       local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -129,10 +140,11 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
        if d>8 and d<65 and value>0 and clearLane(other.Root.Position) and (not score or value>score) then best,score=other.Root.Position,value end
       end
      end
-     if best then aim=best-bp power=math.clamp(flat(aim).Magnitude/85,.25,.65) else power=.58 end
+     if best then aim=best-bp power=math.clamp(flat(aim).Magnitude/85,.25,.55) self.PassStreak=(self.PassStreak or 0)+1 else power=.55 self.PassStreak=0 end
+    else self.PassStreak=0
     end
     local dir=flat(aim)
-    if dir.Magnitude>.1 and kick(b,dir.Unit,power,owner,passTarget) then b.NextKick=now+2.1 b.Model:SetAttribute("STRIKE_ShotAt",workspace:GetServerTimeNow()) end
+    if dir.Magnitude>.1 and kick(b,dir.Unit,power,owner,passTarget) then b.NextKick=now+3.2 b.ContactSince=nil self.NextThink=now+.22 b.Model:SetAttribute("STRIKE_ShotAt",workspace:GetServerTimeNow()) end
    end
   end
  end
