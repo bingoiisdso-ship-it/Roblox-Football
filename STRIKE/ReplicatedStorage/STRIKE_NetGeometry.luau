@@ -115,12 +115,68 @@ function Net.Build(pitch)
   model.Parent=folder
   tags:AddTag(model,"STRIKE_CameraIgnore")
   for _,face in ipairs(Net.Faces(sign,ground)) do buildFace(model,face) end
+  -- Discreet rear net support uprights and top rail, independent of the goal mouth.
+  local rear=sign*(Net.GoalLine+Net.Depth)
+  local supportColor=Color3.fromRGB(195,205,200)
+  for _,x in ipairs({-Net.HalfWidth,Net.HalfWidth}) do
+   part(model,"RearNetSupport",Vector3.new(.13,Net.Height,.13),CFrame.new(x,ground+Net.Height/2,rear),supportColor,Enum.Material.Metal,false)
+  end
+  part(model,"RearNetRail",Vector3.new(Net.HalfWidth*2,.13,.13),CFrame.new(0,ground+Net.Height,rear),supportColor,Enum.Material.Metal,false)
   -- The original pitch ends at Z=120. Extend the ground beneath the net.
   local edge=math.abs(floor.Position.Z)+floor.Size.Z/2
   local far=Net.GoalLine+Net.Depth+Net.MaxStretch+1
   if far>edge then
-   local apron=part(model,"GoalGroundExtension",Vector3.new(Net.HalfWidth*2+7,floor.Size.Y,far-edge),CFrame.new(0,floor.Position.Y,sign*(far+edge)/2),floor.Color,floor.Material,true)
+   local apron=part(folder,"GoalGroundExtension_"..sign,Vector3.new(Net.HalfWidth*2+7,floor.Size.Y,far-edge),CFrame.new(0,floor.Position.Y,sign*(far+edge)/2),floor.Color,floor.Material,true)
    apron.CastShadow=floor.CastShadow
+  end
+ end
+ return folder
+end
+
+-- Scaled football penalty arcs: only the portion outside the penalty box.
+function Net.BuildMarkings(pitch,addBoxes)
+ local floor=pitch:WaitForChild("Pitch")
+ local ground=floor.Position.Y+floor.Size.Y/2
+ local old=pitch:FindFirstChild("STRIKE_PenaltyArcs")
+ if old then old:Destroy() end
+ local folder=Instance.new("Folder")
+ folder.Name="STRIKE_PenaltyArcs"
+ folder.Parent=pitch
+ local color=Color3.fromRGB(245,245,240)
+ local y=ground+.031
+ local width=.24
+ local front=84
+ local spotZ=96
+ local radius=18.3
+ local theta=math.acos((spotZ-front)/radius)
+ local function line(parent,name,a,b)
+  local size=Vector3.new(width,.022,(b-a).Magnitude+.015)
+  return part(parent,name,size,CFrame.lookAt((a+b)/2,b),color,Enum.Material.SmoothPlastic,false)
+ end
+ local function point(x,z)
+  return Vector3.new(x,y,z)
+ end
+ for _,sign in ipairs({-1,1}) do
+  local side=Instance.new("Folder")
+  side.Name=sign==1 and "North" or "South"
+  side.Parent=folder
+  local segments=64
+  local previous=nil
+  for i=0,segments do
+   local a=-theta+2*theta*i/segments
+   local p=point(radius*math.sin(a),sign*(spotZ-radius*math.cos(a)))
+   if previous then line(side,"PenaltyD",previous,p) end
+   previous=p
+  end
+  if addBoxes then
+   -- 64-wide penalty box aligned to the server's keeper area, and a smaller goal area.
+   for _,box in ipairs({{Half=32,Front=front},{Half=19,Front=107}}) do
+    line(side,"BoxFront",point(-box.Half,sign*box.Front),point(box.Half,sign*box.Front))
+    line(side,"BoxSide",point(-box.Half,sign*box.Front),point(-box.Half,sign*Net.GoalLine))
+    line(side,"BoxSide",point(box.Half,sign*box.Front),point(box.Half,sign*Net.GoalLine))
+   end
+   local mark=part(side,"PenaltySpot",Vector3.new(.022,.55,.55),CFrame.new(0,y,sign*spotZ)*CFrame.Angles(0,0,math.pi/2),color,Enum.Material.SmoothPlastic,false)
+   mark.Shape=Enum.PartType.Cylinder
   end
  end
  return folder
