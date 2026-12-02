@@ -452,6 +452,7 @@ end
 --------------------------------------------------
 
 local function findPlayer()
+ if ball:GetAttribute("STRIKE_AIHold") then return end
 	if math.abs(ball.Position.X)>=Rules.Touchline+radius or math.abs(ball.Position.Z)>=Rules.GoalLine+radius then return end
 
 	local now = os.clock()
@@ -748,6 +749,7 @@ end
 --------------------------------------------------
 
 local function canVolley(player)
+ if ball:GetAttribute("STRIKE_AIHold") then return false end
 
 	if ball:GetAttribute("STRIKE_MatchLocked") then
 		return false
@@ -1397,6 +1399,7 @@ end
 RunService.PreSimulation:Connect(function(dt)
 
 	dt = math.min(dt, 0.05)
+ if ball:GetAttribute("STRIKE_AIHold") then return end
 
 	if not ball:GetAttribute("STRIKE_MatchLocked") and not ball.Anchored and (ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>Rules.Touchline+32 or math.abs(ball.Position.Z)>Rules.GoalLine+32 or ball.Position.Y>groundY()+85) then
 
@@ -1886,6 +1889,7 @@ end
 --------------------------------------------------
 
 local function freeStrike(player, velocity, spin)
+ if ball:GetAttribute("STRIKE_AIHold") then return false end
 
 	local char, hrp = getCharacter(player)
 
@@ -2401,6 +2405,7 @@ end
 
 -- Context-sensitive G: convert a reachable ground ball to hand possession.
 local function tryKeeperPickup(player)
+ if ball:GetAttribute("STRIKE_AIHold") then return false end
 	local char, hrp, hum = getCharacter(player)
 	if not char or not inKeeperArea(player,hrp.Position) or not inKeeperArea(player,ball.Position) then return false end
 	if owner and owner ~= player then return false end
@@ -2718,7 +2723,7 @@ end
 
 local function attemptSave(player, state, hands)
 
-	if owner or state.Saved then return false end
+	if owner or state.Saved or ball:GetAttribute("STRIKE_AIHold") then return false end
 	local raw=Rules.RawSample
 	if raw and raw.Epoch==ball:GetAttribute("STRIKE_BallEpoch") and math.abs(raw.Position.Z)>=Rules.GoalLine+radius and math.abs(ball.Position.Z)<Rules.GoalLine+radius then return false end
 
@@ -3493,7 +3498,29 @@ end)
 -- RESET BALL AND PLAYERS
 --------------------------------------------------
 
-local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwner,passTarget)
+local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwner,passTarget,mode)
+ if mode=="Catch" then
+  if owner or ball.Anchored or ball:GetAttribute("STRIKE_MatchLocked") or ball:GetAttribute("STRIKE_AIHold") then return false end
+  stopShotPhysics() table.clear(pendingVolleys) table.clear(charges)
+  ball:SetAttribute("STRIKE_AIHold",true) ball:SetAttribute("Possessed",true)
+  ball.Anchored=true ball.CanCollide=false ball.CanTouch=false
+  ball.AssemblyLinearVelocity=Vector3.zero ball.AssemblyAngularVelocity=Vector3.zero
+  return true
+ elseif mode=="Release" then
+  if not ball:GetAttribute("STRIKE_AIHold") then return false end
+  ball:SetAttribute("STRIKE_AIHold",false) ball:SetAttribute("Possessed",false)
+  ball.Anchored=false ball.CanCollide=true ball.CanTouch=true
+  pcall(function() ball:SetNetworkOwner(nil) end)
+  nextPickup=os.clock()+.15
+  if not dir then return true end
+  local velocity=dir
+  ignoreShooter(b.Model)
+  ball.AssemblyLinearVelocity=velocity ball.AssemblyAngularVelocity=Vector3.zero
+  shotTime=workspace:GetServerTimeNow() shotCurve=0 shotForce.Enabled=true
+  ball:SetAttribute("ShotTime",shotTime) ball:SetAttribute("ShotCurve",0)
+  ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
+  return true
+ end
  if ball:GetAttribute("STRIKE_MatchLocked") or ball.Anchored or owner~=currentOwner or os.clock()<nextPickup then return false end
  if owner and character and workspace:GetServerTimeNow()-(character:GetAttribute("STRIKE_AIProtectedAt") or 0)<1.8 then return false end
  if owner and (owner.Team==b.Team or (character and character:GetAttribute("STRIKE_KeeperHold"))) then return false end
@@ -3816,7 +3843,7 @@ RunService.Heartbeat:Connect(function()
 		previousEpoch=epoch
 		observed=current
 	end
-	local crossing=Rules.Crossing(previousBallPosition,observed,radius)
+	local crossing=not ball:GetAttribute("STRIKE_AIHold") and Rules.Crossing(previousBallPosition,observed,radius) or nil
 	-- A legal save may happen before the crossing; the keeper contact test rejects contacts beyond the line.
 	local savedThisFrame=false
 	if not crossing then savedThisFrame=stepDives(now) end
