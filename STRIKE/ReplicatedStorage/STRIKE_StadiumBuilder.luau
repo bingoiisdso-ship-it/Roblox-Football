@@ -272,7 +272,7 @@ function Stadium.Build(pitch)
    end
   end
   for z=-144,144,16 do
-   local board=part(night,"LEDPanel",Vector3.new(.24,1.8,15.6),CFrame.new(sign*87,y+.9,z),navy,nil,false)
+   local board=part(night,"LEDPanel",Vector3.new(.24,2.6,15.6),CFrame.new(sign*87,y+1.3,z),navy,nil,false)
    surface(board,sign==1 and Enum.NormalId.Left or Enum.NormalId.Right, z%32==0 and "STRIKE ARENA" or "UNSCRIPTED FOOTBALL",lime)
   end
  end
