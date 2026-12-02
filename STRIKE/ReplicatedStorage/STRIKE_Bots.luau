@@ -7,6 +7,12 @@ local Net=require(script.Parent:WaitForChild("STRIKE_NetGeometry"))
 local Physics=require(script.Parent:WaitForChild("STRIKE_ShotPhysics"))
 local line=Net.GoalLine
 local plane=line-3.5
+local rng=Random.new()
+local function chance(x,y,speed)
+ local corner=math.clamp(math.abs(x)/Net.HalfWidth,0,1)
+ local high=math.clamp(y/Net.Height,0,1)
+ return math.clamp(.82-.30*corner-.19*high-.23*math.clamp((speed-20)/65,0,1),.20,.80)
+end
 local slots={ST={0,12},LW={-42,24},RW={42,24},CM={0,48},LB={-38,92},CB={0,100},RB={38,92},GK={0,plane}}
 local order={"GK"}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
@@ -43,7 +49,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   b.Model:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,-b.Sign)))
   b.Root.AssemblyLinearVelocity=Vector3.zero b.Root.AssemblyAngularVelocity=Vector3.zero
   b.Hum:Move(Vector3.zero) b.NextKick=os.clock()+.8
-  b.Dive=nil b.Plan=nil b.Hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.Model:SetAttribute("STRIKE_DiveAt",nil)
+  b.Dive=nil b.Plan=nil b.Roll=nil b.Hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.Model:SetAttribute("STRIKE_DiveAt",nil)
  end
  function self:Reset() self.PassStreak=0 for _,b in pairs(self.List) do self:Place(b) end end
  function self:Step(now,phase,owner,dt)
@@ -66,11 +72,23 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    local root,hum=b.Root,b.Hum
    local pos=root.Position
    if phase~="Playing" then
-    b.Dive=nil b.Plan=nil hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false)
+    b.Dive=nil b.Plan=nil b.Roll=nil hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false)
     hum.WalkSpeed=0 hum:Move(Vector3.zero)
     continue
    end
    local bp,v=ball.Position,ball.AssemblyLinearVelocity
+   local shot=ball:GetAttribute("ShotTime") or 0
+   if owner or (b.Roll and b.Roll.Shot~=shot) or v.Z*b.Sign< -2 then b.Roll=nil end
+   if not owner and v.Z*b.Sign>3 and not b.Roll then
+    local time=math.max(0,(plane-bp.Z*b.Sign)/v.Z/b.Sign)
+    if time<1.65 then
+     local predicted=bp+v*time
+     if bp.Y>ground()+ball.Size.Y/2+.18 or math.abs(v.Y)>=4 then predicted-=Vector3.yAxis*(Physics.Gravity*.5*time*time) end
+     local probability=chance(predicted.X,math.max(0,predicted.Y-ground()),v.Magnitude)
+     b.Roll={Shot=shot,Allowed=rng:NextNumber()<probability}
+     b.Model:SetAttribute("STRIKE_SaveChance",probability)
+    end
+   end
    local forward=Vector3.new(0,0,-b.Sign)
    local right=forward:Cross(Vector3.yAxis)
    if b.Dive then
@@ -85,7 +103,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      if not d.Launched and age>=Dive.LaunchTime then
       d.Launched=true root:ApplyImpulse(Vector3.yAxis*root.AssemblyMass*d.Profile.Lift)
      end
-     if not owner and not d.Saved and age>=Dive.ContactStart and age<=Dive.ContactEnd then
+     if not owner and b.Roll and b.Roll.Allowed and not d.Saved and age>=Dive.ContactStart and age<=Dive.ContactEnd then
       local hands=Dive.Hands(root.CFrame,d.Motors,d.Level,d.Side,age)
       local previous=d.LastHands or hands
       local lastBall=d.LastBall or bp
@@ -108,7 +126,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    root.CFrame=CFrame.lookAt(pos,pos+forward)
    hum:MoveTo(target)
    if owner or now<b.NextKick then b.Plan=nil continue end
-   if v.Z*b.Sign>3 and bp.Z*b.Sign<line and math.abs(bp.Z-pos.Z)<1.5 and math.abs(bp.X-pos.X)<1.15 and bp.Y-ground()<4.5 and not (b.Plan and b.Plan.Miss) then
+   if v.Z*b.Sign>3 and bp.Z*b.Sign<line and math.abs(bp.Z-pos.Z)<1.5 and math.abs(bp.X-pos.X)<1.15 and bp.Y-ground()<4.5 and b.Roll and b.Roll.Allowed then
     if kick(b,forward,.28,nil,nil) then b.NextKick=now+1.1 b.Plan=nil continue end
    end
    local toward=v.Z*b.Sign
@@ -119,7 +137,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     if not grounded then predicted-=Vector3.yAxis*(Physics.Gravity*.5*t*t) end
     predicted=Vector3.new(predicted.X,math.max(ground()+ball.Size.Y/2,predicted.Y),predicted.Z)
     if math.abs(predicted.X)<13 and predicted.Y-ground()<9 and predicted.Y-ground()>-.5 then
-     if not b.Plan then b.Plan={At=now+.12+math.random()*.10,Miss=math.random()<.12} end
+     if not b.Plan then b.Plan={At=now+.12+math.random()*.10,Miss=not (b.Roll and b.Roll.Allowed)} end
      if not b.Plan.Miss and t>.18 then hum:MoveTo(Vector3.new(math.clamp(predicted.X,-8,8),pos.Y,b.Sign*plane)) end
      if now>=b.Plan.At and not b.Plan.Miss and t<=.58 then
       local lateral=(predicted-pos):Dot(right)
