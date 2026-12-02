@@ -1,6 +1,6 @@
 -- STRIKE | Goal geometry and elastic net configuration
 local Net = {}
-Net.GoalLine = 118
+Net.GoalLine = 158
 Net.HalfWidth = 13
 Net.Height = 9
 Net.Depth = 6
@@ -146,8 +146,8 @@ function Net.BuildMarkings(pitch,addBoxes)
  local color=Color3.fromRGB(245,245,240)
  local y=ground+.031
  local width=.24
- local front=84
- local spotZ=96
+ local front=124
+ local spotZ=136
  local radius=18.3
  local theta=math.acos((spotZ-front)/radius)
  local function line(parent,name,a,b)
@@ -171,7 +171,7 @@ function Net.BuildMarkings(pitch,addBoxes)
   end
   if addBoxes then
    -- 64-wide penalty box aligned to the server's keeper area, and a smaller goal area.
-   for _,box in ipairs({{Half=32,Front=front},{Half=19,Front=107}}) do
+   for _,box in ipairs({{Half=32,Front=front},{Half=19,Front=147}}) do
     line(side,"BoxFront",point(-box.Half,sign*box.Front),point(box.Half,sign*box.Front))
     line(side,"BoxSide",point(-box.Half,sign*box.Front),point(-box.Half,sign*Net.GoalLine))
     line(side,"BoxSide",point(box.Half,sign*box.Front),point(box.Half,sign*Net.GoalLine))
