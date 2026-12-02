@@ -36,8 +36,8 @@ local CONFIG = {
 
 	BallSize = 1.15,
 
-	PickupDistance = 3.05,
-	MaxPickupSpeed = 36,
+	PickupDistance = 3.5,
+	MaxPickupSpeed = 43,
 	PickupCooldown = 0.55,
 
 	IdleForward = 0.48,
@@ -3215,7 +3215,8 @@ local function placeRestartTaker(p)
 	end
 	r.Taker=p
 	r.Character=p and p.Character or nil
-	r.ReadyAt=workspace:GetServerTimeNow()+.4
+	r.ReadyAt=workspace:GetServerTimeNow()+(r.Kind=="Goal kick" and 2.5 or .65)
+	if p then r.Deadline=math.max(r.Deadline,r.ReadyAt+6) matchState:SetAttribute("RestartDeadline",r.Deadline) end
 	r.Charge=nil
 	matchState:SetAttribute("RestartTaker",p and p.UserId or 0)
 	if not p then return end
@@ -3398,7 +3399,7 @@ actionRemote.OnServerEvent:Connect(function(
 		if matchPhase~="Restart" or not r or r.Taker~=player or not getCharacter(player) then return end
 		if action=="RestartCancel" then r.Charge=nil return end
 		local now=workspace:GetServerTimeNow()
-		if now<r.ReadyAt and action~="RestartBegin" then return end
+		if now<r.ReadyAt and action~="RestartBegin" then r.Charge=nil return end
 		if action=="RestartBegin" then if not r.Charge then r.Charge=now end
 		elseif r.Charge and validAim(aim) then executeRestart(aim.Unit,math.clamp((now-r.Charge)/Physics.ChargeTime,.12,1),now) end
 		return
@@ -3492,10 +3493,12 @@ end)
 
 local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwner,passTarget)
  if ball:GetAttribute("STRIKE_MatchLocked") or ball.Anchored or owner~=currentOwner or os.clock()<nextPickup then return false end
+ if owner and character and workspace:GetServerTimeNow()-(character:GetAttribute("STRIKE_AIProtectedAt") or 0)<1.8 then return false end
  if owner and (owner.Team==b.Team or (character and character:GetAttribute("STRIKE_KeeperHold"))) then return false end
  if not owner and ball.AssemblyLinearVelocity.Magnitude>45 and b.Slot~="GK" then return false end
  if math.abs(ball.Position.X)>Rules.Touchline or math.abs(ball.Position.Z)>Rules.GoalLine then return false end
  local velocity=Physics.Launch(Vector3.new(dir.X,.08,dir.Z).Unit,power,dir,"Balanced")
+ if not passTarget and b.Slot~="GK" then velocity=velocity*.78 end
  if passTarget then
   local distance=flat(passTarget.Position-ball.Position).Magnitude
   velocity=dir*math.clamp(math.sqrt(2*9*distance)+5,12,34)+Vector3.new(0,.6,0)
@@ -3506,7 +3509,7 @@ local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwne
  shotTime=workspace:GetServerTimeNow() shotCurve=0 shotForce.Enabled=true
  ball:SetAttribute("ShotTime",shotTime) ball:SetAttribute("ShotCurve",0)
  ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
- nextPickup=os.clock()+.25
+ nextPickup=os.clock()+.12
  if passTarget then
   local receiver=Players:GetPlayerFromCharacter(passTarget.Parent)
   if receiver then receiver:SetAttribute("STRIKE_PassCallUntil",0) end
@@ -3732,7 +3735,7 @@ RunService.Heartbeat:Connect(function()
 			local replacement=Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")
 			if replacement then placeRestartTaker(replacement) end
 		end
-		if not r.Taker and now>=r.ReadyAt+1.5 then executeRestart(r.Inward,.40,now) return end
+		if not r.Taker and now>=r.ReadyAt+(r.Kind=="Goal kick" and 3.5 or 2.5) then executeRestart(r.Inward,.40,now) return end
 		if now>=r.Deadline then executeRestart(r.Inward,.40,now) end
 		return
 	end
