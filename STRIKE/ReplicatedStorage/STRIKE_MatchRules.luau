@@ -1,12 +1,26 @@
 -- STRIKE | Match rules & replay recorder
 local Players=game:GetService("Players")
+local Net=require(script.Parent:WaitForChild("STRIKE_NetGeometry"))
 local Rules={}
 Rules.ReplayLead=4
 Rules.ReplayDuration=5.6
 Rules.ReplayDelay=.7
 Rules.RestartDuration=9
 Rules.Touchline=80
-Rules.GoalLine=118
+Rules.GoalLine=Net.GoalLine
+Rules.GoalHalfWidth=Net.HalfWidth
+Rules.GoalHeight=Net.Height
+Rules.PostHalfThickness=.225
+-- Shared server-only observation, captured before the elastic net corrects the ball.
+Rules.RawSample=nil
+function Rules.IsGoal(crossing,ground,radius)
+ if not crossing or crossing.Axis~="Z" then return false end
+ local p=crossing.Point
+ return math.abs(p.X)+radius<=Rules.GoalHalfWidth-Rules.PostHalfThickness+.001
+  and p.Y-radius>=ground-.15
+  and p.Y+radius<=ground+Rules.GoalHeight-Rules.PostHalfThickness+.001
+end
+function Rules.ResetSample() Rules.RawSample=nil end
 function Rules.Crossing(previous,current,radius)
  local best
  for _,axis in ipairs({"X","Z"}) do
