@@ -245,6 +245,14 @@ local function setupPlayer(p)
 	end
 end
 
+local pitch=workspace:WaitForChild("STRIKE_TestGround")
+local function watchBots(folder)
+ folder.ChildAdded:Connect(function(char) if char:IsA("Model") then task.spawn(register,char) end end)
+ for _,char in ipairs(folder:GetChildren()) do if char:IsA("Model") then task.spawn(register,char) end end
+end
+pitch.ChildAdded:Connect(function(o) if o.Name=="STRIKE_Bots" then watchBots(o) end end)
+local botFolder=pitch:FindFirstChild("STRIKE_Bots")
+if botFolder then watchBots(botFolder) end
 Players.PlayerAdded:Connect(setupPlayer)
 
 for _, p in ipairs(Players:GetPlayers()) do
