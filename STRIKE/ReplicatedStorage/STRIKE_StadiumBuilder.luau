@@ -225,6 +225,75 @@ function Stadium.Build(pitch)
    elseif math.abs(axis.X)>.99 then p.Size=Vector3.new(p.Size.X*factor,p.Size.Y,p.Size.Z) end
   end
  end
+ -- Night edition: replace repetitive crowd blocks and distant scenery.
+ crowd:Destroy()
+ local night=Instance.new("Folder",root) night.Name="NightArchitecture"
+ local navy=Color3.fromRGB(22,32,49)
+ local silver=Color3.fromRGB(165,178,191)
+ local lime=Color3.fromRGB(191,235,90)
+ for _,p in ipairs(stands:GetChildren()) do
+  if p:IsA("BasePart") then
+   if p.Name:find("Seats") or p.Name:find("SeatBack") then p.Color=navy:Lerp(silver,rng:NextNumber(0,.22)) end
+  end
+ end
+ for _,sign in ipairs({-1,1}) do
+  part(night,"UpperSideFacade",Vector3.new(1.2,15,342),CFrame.new(sign*137,y+17,0),navy,Enum.Material.Metal,false)
+  part(night,"UpperEndFacade",Vector3.new(270,15,1.2),CFrame.new(0,y+17,sign*239),navy,Enum.Material.Metal,false)
+  for z=-160,160,16 do
+   part(night,"FacadeRib",Vector3.new(1.6,18,.45),CFrame.new(sign*136,y+16,z),silver,Enum.Material.Metal,false)
+  end
+  for x=-128,128,16 do
+   part(night,"EndFacadeRib",Vector3.new(.45,18,1.6),CFrame.new(x,y+16,sign*238),silver,Enum.Material.Metal,false)
+  end
+  for _,z in ipairs({-196,196}) do
+   local corner=part(night,"CornerRoof",Vector3.new(44,.8,68),CFrame.new(sign*115,y+23,z),navy,Enum.Material.Metal,false)
+  end
+  for z=-152,152,19 do
+   local rail=part(night,"RoofLightHousing",Vector3.new(1.3,.7,9),CFrame.new(sign*106,y+21.8,z),dark,Enum.Material.Metal,false)
+   part(night,"RoofLightLens",Vector3.new(1.1,.15,8.5),rail.CFrame*CFrame.new(0,-.4,0),white,Enum.Material.Neon,false)
+   if math.abs(z)%38<1 then
+    local light=Instance.new("SpotLight",rail) light.Face=Enum.NormalId.Bottom light.Angle=115 light.Range=60 light.Brightness=2 light.Color=Color3.fromRGB(222,235,255) light.Shadows=false
+   end
+  end
+  for x=-80,80,20 do
+   part(night,"EndRoofLight",Vector3.new(10,.25,1),CFrame.new(x,y+21.7,sign*201),white,Enum.Material.Neon,false)
+  end
+  -- Individual low-cost spectators, distributed in alternating rows.
+  for row=2,8,2 do
+   for z=-145,145,5 do
+    if rng:NextNumber()<.78 then
+     local x=sign*(105+row*3.5)
+     local base=y+row*1.55+.55
+     local body=part(night,"Spectator",Vector3.new(.65,.85,.85),CFrame.new(x,base+.42,z),palette[rng:NextInteger(1,#palette)],nil,false)
+     body.CastShadow=false
+     local head=part(night,"SpectatorHead",Vector3.new(.48,.48,.48),CFrame.new(x,base+1.08,z),Color3.fromRGB(166,131,105),nil,false)
+     head.Shape=Enum.PartType.Ball head.CastShadow=false
+    end
+   end
+  end
+  for z=-144,144,16 do
+   local board=part(night,"LEDPanel",Vector3.new(.24,1.8,15.6),CFrame.new(sign*87,y+.9,z),navy,nil,false)
+   surface(board,sign==1 and Enum.NormalId.Left or Enum.NormalId.Right, z%32==0 and "STRIKE ARENA" or "UNSCRIPTED FOOTBALL",lime)
+  end
+ end
+ for _,p in ipairs(detail:GetChildren()) do
+  if p.Name=="TouchlineBoard" then p:Destroy() end
+ end
+ for _,p in ipairs(field:GetChildren()) do
+  if p.Name=="MownGrass" then p.Color=p.Color:Lerp(Color3.fromRGB(43,101,57),.35) end
+ end
+ Lighting.ClockTime=19.15
+ Lighting.Brightness=2.8
+ Lighting.ExposureCompensation=.15
+ Lighting.Ambient=Color3.fromRGB(105,113,133)
+ Lighting.OutdoorAmbient=Color3.fromRGB(112,124,145)
+ Lighting.EnvironmentDiffuseScale=.65
+ Lighting.EnvironmentSpecularScale=.8
+ grade.Contrast=.09 grade.Saturation=-.035 grade.Brightness=.025
+ local atmosphere=Lighting:FindFirstChild("STRIKE_NightAtmosphere") or Instance.new("Atmosphere")
+ atmosphere.Name="STRIKE_NightAtmosphere" atmosphere.Density=.19 atmosphere.Offset=.1 atmosphere.Color=Color3.fromRGB(163,181,216) atmosphere.Decay=Color3.fromRGB(61,78,116) atmosphere.Glare=0 atmosphere.Haze=.45 atmosphere.Parent=Lighting
+ local bloom=Lighting:FindFirstChild("STRIKE_NightBloom") or Instance.new("BloomEffect")
+ bloom.Name="STRIKE_NightBloom" bloom.Intensity=.16 bloom.Size=20 bloom.Threshold=1.6 bloom.Parent=Lighting
  return root
 end
 return Stadium
