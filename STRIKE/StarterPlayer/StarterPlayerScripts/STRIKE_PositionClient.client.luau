@@ -13,7 +13,7 @@ local pg=player:WaitForChild("PlayerGui")
 local old=pg:FindFirstChild("STRIKE_PositionSelection")
 if old then old:Destroy() end
 local gui=Instance.new("ScreenGui")
-gui.Name="STRIKE_PositionSelection" gui.ResetOnSpawn=false gui.DisplayOrder=110 gui.Parent=pg
+gui.Name="STRIKE_PositionSelection" gui.IgnoreGuiInset=true gui.ScreenInsets=Enum.ScreenInsets.None gui.ResetOnSpawn=false gui.DisplayOrder=110 gui.Parent=pg
 local C={BG=Color3.fromRGB(9,15,28),Panel=Color3.fromRGB(18,29,47),Tile=Color3.fromRGB(31,45,66),Text=Color3.fromRGB(240,246,243),Muted=Color3.fromRGB(151,172,177),Accent=Color3.fromRGB(193,243,87)}
 local function corner(p,r) local a=Instance.new("UICorner",p) a.CornerRadius=UDim.new(0,r or 8) end
 local function frame(p,x,y,w,h,color)
@@ -37,7 +37,7 @@ end
 local shade=Instance.new("Frame",gui) shade.Size=UDim2.fromScale(1,1) shade.BackgroundColor3=C.BG shade.BackgroundTransparency=0 shade.BorderSizePixel=0
 local backdrop=Instance.new("UIGradient",shade) backdrop.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(85,110,160)) backdrop.Rotation=25
 local base=frame(shade,0,0,920,520,C.BG)
-base.AnchorPoint=Vector2.new(.5,.5) base.Position=UDim2.fromScale(.5,.5) corner(base,4)
+base.AnchorPoint=Vector2.new(.5,.5) base.Position=UDim2.new(.5,0,.5,20) corner(base,4)
 local scale=Instance.new("UIScale",base)
 local stroke=Instance.new("UIStroke",base) stroke.Color=Color3.fromRGB(51,70,77) stroke.Thickness=1
 local sidebar=frame(base,0,0,216,520,C.Panel) corner(sidebar,4)
@@ -50,7 +50,7 @@ local sub=text(content,"",12,42,640,30,13,C.Muted,false)
 local page=frame(content,0,84,676,404,C.BG) page.BackgroundTransparency=1
 local stats=text(sidebar,"",22,423,174,75,13,C.Muted,true)
 local menuButton=button(gui,"MENU",0,0,90,34,function() end)
-menuButton.AnchorPoint=Vector2.new(1,0) menuButton.Position=UDim2.new(1,-14,0,10) menuButton.Visible=false
+menuButton.AnchorPoint=Vector2.new(1,0) menuButton.Position=UDim2.new(1,-14,0,62) menuButton.Visible=false
 local opened=true
 local current="Home"
 local data=Avatar.Read(player)
@@ -235,14 +235,14 @@ menuButton.Activated:Connect(function() menuState(true) show("Home") end)
 CAS:BindActionAtPriority("STRIKE_MenuToggle",function(_,state)
  if state==Enum.UserInputState.Begin and not UIS:GetFocusedTextBox() then if opened then close() else menuState(true) show("Home") end end
  return Enum.ContextActionResult.Sink
-end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.T)
+end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.M)
 player:GetAttributeChangedSignal("STRIKE_Position"):Connect(function() if selected() then menuState(false) end end)
 player:GetAttributeChangedSignal("STRIKE_Style"):Connect(function() if opened and current=="Styles" then show("Styles") end end)
 for key in pairs(Avatar.Default) do player:GetAttributeChangedSignal("STRIKE_Avatar"..key):Connect(function() if status then status.Text="Appearance saved for this session." end end) end
 player.CharacterAdded:Connect(function() if opened and (current=="Athlete" or current=="Home") then task.delay(.3,previewAthlete) end menuState(opened or not selected()) end)
 local function refresh()
  local cam=workspace.CurrentCamera
- if cam then scale.Scale=math.min(1,cam.ViewportSize.X/950,cam.ViewportSize.Y/550) end
+ if cam then scale.Scale=math.min(1,cam.ViewportSize.X/950,(cam.ViewportSize.Y-80)/550) end
  local ls=player:FindFirstChild("leaderstats")
  local xp=ls and ls:FindFirstChild("XP")
  local wins=ls and ls:FindFirstChild("Wins")
