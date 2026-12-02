@@ -1767,6 +1767,7 @@ end
 local function setupCompetitivePlayer(player)
  player:SetAttribute("STRIKE_ClientReady",false)
  player.RespawnLocation=lobbySpawn
+ if workspace.StreamingEnabled then player.ReplicationFocus=floor end
 
 	if #blue:GetPlayers() <= #red:GetPlayers() then
 
@@ -3452,6 +3453,7 @@ actionRemote.OnServerEvent:Connect(function(
 			end
 		end
 		player:SetAttribute("STRIKE_Position", aim)
+ if workspace.StreamingEnabled then player.ReplicationFocus=nil end
 		player:SetAttribute("STRIKE_Role", aim == "GK" and "Goalkeeper" or "Outfield")
 		if aim == "GK" and player:GetAttribute("STRIKE_Style") ~= "Sweeper Keeper" then player:SetAttribute("STRIKE_Style","Balanced") end
 		if aim ~= "GK" and player:GetAttribute("STRIKE_Style") == "Sweeper Keeper" then player:SetAttribute("STRIKE_Style","Balanced") end
