@@ -4,12 +4,13 @@ local Avatar={}
 Avatar.Skins={Color3.fromRGB(235,196,160),Color3.fromRGB(201,151,111),Color3.fromRGB(163,111,77),Color3.fromRGB(105,70,52),Color3.fromRGB(76,50,38)}
 Avatar.Boots={Color3.fromRGB(30,34,40),Color3.fromRGB(245,245,238),Color3.fromRGB(196,250,73),Color3.fromRGB(245,103,65),Color3.fromRGB(92,153,246)}
 Avatar.Builds={"Slim","Classic","Athletic","Broad"}
-Avatar.Default={Skin=2,Boot=1,Build=2,Number=10}
+Avatar.Hairs={"Shaved","Short crop","Side swept","High top"}
+Avatar.Default={Skin=2,Boot=1,Build=2,Number=10,Hair=2}
 local scales={.88,1,1.07,1.15}
 function Avatar.Validate(data)
  if type(data)~="table" then return nil end
  local result={}
- for key,max in pairs({Skin=#Avatar.Skins,Boot=#Avatar.Boots,Build=#Avatar.Builds,Number=99}) do
+ for key,max in pairs({Skin=#Avatar.Skins,Boot=#Avatar.Boots,Build=#Avatar.Builds,Number=99,Hair=#Avatar.Hairs}) do
   local v=data[key]
   if typeof(v)~="number" or v~=v or v<1 or v>max or v%1~=0 then return nil end
   result[key]=v
@@ -65,6 +66,22 @@ function Avatar.Apply(character,data,teamColor)
     label.TextColor3=Color3.fromRGB(245,245,245) label.Parent=sg
    end
   end
+ end
+ local head=character:FindFirstChild("Head")
+ if head and head:IsA("BasePart") and data.Hair>1 then
+  local function hair(name,size,offset,angle)
+   local p=Instance.new("Part")
+   p.Name=name p.Size=size p.CFrame=head.CFrame* CFrame.new(offset)*CFrame.Angles(0,0,angle or 0)
+   p.Color=Color3.fromRGB(38,30,26) p.Material=Enum.Material.SmoothPlastic
+   p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true
+   p.TopSurface=Enum.SurfaceType.Smooth p.BottomSurface=Enum.SurfaceType.Smooth
+   p.Parent=folder
+   local w=Instance.new("WeldConstraint",p) w.Part0=head w.Part1=p
+  end
+  local w,h,d=head.Size.X,head.Size.Y,head.Size.Z
+  local top=data.Hair==4 and .36 or .17
+  hair("HairTop",Vector3.new(w*.98,h*top,d*.97),Vector3.new(0,h*(.5+top*.30),.015),0)
+  if data.Hair==3 then hair("HairSweep",Vector3.new(w*.63,h*.16,d*.88),Vector3.new(-w*.13,h*.64,-d*.015),math.rad(-7)) end
  end
 end
 return Avatar
