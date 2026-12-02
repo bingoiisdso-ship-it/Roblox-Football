@@ -201,6 +201,30 @@ function Stadium.Build(pitch)
  Lighting.GlobalShadows=true
  local grade=Lighting:FindFirstChild("STRIKE_StadiumGrade") or Instance.new("ColorCorrectionEffect")
  grade.Name="STRIKE_StadiumGrade" grade.Contrast=.065 grade.Saturation=.035 grade.Brightness=.012 grade.Parent=Lighting
+ -- Expand the stadium length without stretching the goal mouth.
+ local sceneryExtra=Instance.new("Folder",root) sceneryExtra.Name="CityDetail"
+ for _,sign in ipairs({-1,1}) do
+  for i=-5,5 do
+   local x=i*28
+   local z=sign*270
+   local h=24+((i+7)*13)%37
+   local tower=part(sceneryExtra,"GlassTower",Vector3.new(19,h,17),CFrame.new(x,y+h/2,z),Color3.fromRGB(77,102,122),Enum.Material.Glass,false)
+   for level=5,h-2,6 do
+    part(sceneryExtra,"WindowBand",Vector3.new(18,.35,.2),CFrame.new(x,y+level,z-sign*8.6),Color3.fromRGB(177,207,220),Enum.Material.SmoothPlastic,false)
+   end
+  end
+ end
+ for _,p in ipairs(root:GetDescendants()) do
+  if p:IsA("BasePart") then
+   local cf=p.CFrame
+   local z=cf.Position.Z
+   local factor=4/3
+   p.CFrame=CFrame.new(cf.Position.X,cf.Position.Y,z*factor)*cf.Rotation
+   local axis=cf:VectorToObjectSpace(Vector3.zAxis)
+   if math.abs(axis.Z)>.99 then p.Size=Vector3.new(p.Size.X,p.Size.Y,p.Size.Z*factor)
+   elseif math.abs(axis.X)>.99 then p.Size=Vector3.new(p.Size.X*factor,p.Size.Y,p.Size.Z) end
+  end
+ end
  return root
 end
 return Stadium
