@@ -14,7 +14,7 @@ local old=pg:FindFirstChild("STRIKE_PositionSelection")
 if old then old:Destroy() end
 local gui=Instance.new("ScreenGui")
 gui.Name="STRIKE_PositionSelection" gui.ResetOnSpawn=false gui.DisplayOrder=110 gui.Parent=pg
-local C={BG=Color3.fromRGB(12,19,25),Panel=Color3.fromRGB(22,32,41),Tile=Color3.fromRGB(34,46,55),Text=Color3.fromRGB(240,246,243),Muted=Color3.fromRGB(151,172,177),Accent=Color3.fromRGB(193,243,87)}
+local C={BG=Color3.fromRGB(9,15,28),Panel=Color3.fromRGB(18,29,47),Tile=Color3.fromRGB(31,45,66),Text=Color3.fromRGB(240,246,243),Muted=Color3.fromRGB(151,172,177),Accent=Color3.fromRGB(193,243,87)}
 local function corner(p,r) local a=Instance.new("UICorner",p) a.CornerRadius=UDim.new(0,r or 8) end
 local function frame(p,x,y,w,h,color)
  local a=Instance.new("Frame",p) a.Position=UDim2.fromOffset(x,y) a.Size=UDim2.fromOffset(w,h) a.BackgroundColor3=color or C.Panel a.BorderSizePixel=0 return a
@@ -27,15 +27,20 @@ end
 local function button(p,value,x,y,w,h,callback,accent)
  local a=Instance.new("TextButton",p) a.Position=UDim2.fromOffset(x,y) a.Size=UDim2.fromOffset(w,h) a.BackgroundColor3=accent and C.Accent or C.Tile
  a.TextColor3=accent and C.BG or C.Text a.Text=value a.Font=Enum.Font.GothamBold a.TextSize=16 a.TextWrapped=true a.BorderSizePixel=0 corner(a,8)
+ a.AutoButtonColor=false
+ local normal=a.BackgroundColor3
+ a.MouseEnter:Connect(function() Tween:Create(a,TweenInfo.new(.14),{BackgroundColor3=a.BackgroundColor3:Lerp(Color3.new(1,1,1),.13)}):Play() end)
+ a.MouseLeave:Connect(function() Tween:Create(a,TweenInfo.new(.14),{BackgroundColor3=normal}):Play() end)
  a.Activated:Connect(callback)
  return a
 end
-local shade=Instance.new("Frame",gui) shade.Size=UDim2.fromScale(1,1) shade.BackgroundColor3=C.BG shade.BackgroundTransparency=.16 shade.BorderSizePixel=0
+local shade=Instance.new("Frame",gui) shade.Size=UDim2.fromScale(1,1) shade.BackgroundColor3=C.BG shade.BackgroundTransparency=0 shade.BorderSizePixel=0
+local backdrop=Instance.new("UIGradient",shade) backdrop.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(85,110,160)) backdrop.Rotation=25
 local base=frame(shade,0,0,920,520,C.BG)
-base.AnchorPoint=Vector2.new(.5,.5) base.Position=UDim2.fromScale(.5,.5) corner(base,14)
+base.AnchorPoint=Vector2.new(.5,.5) base.Position=UDim2.fromScale(.5,.5) corner(base,4)
 local scale=Instance.new("UIScale",base)
 local stroke=Instance.new("UIStroke",base) stroke.Color=Color3.fromRGB(51,70,77) stroke.Thickness=1
-local sidebar=frame(base,0,0,216,520,C.Panel) corner(sidebar,12)
+local sidebar=frame(base,0,0,216,520,C.Panel) corner(sidebar,4)
 text(sidebar,"STRIKE",22,20,180,48,39,C.Accent,true)
 text(sidebar,"UNSCRIPTED FOOTBALL",23,69,180,20,11,C.Muted,true)
 local content=frame(base,230,14,676,492,C.BG)
@@ -106,18 +111,28 @@ local function clear()
 end
 local show
 local function home()
- header.Text="MATCH CENTRE" sub.Text="Competitive football. One position. Every touch matters."
- local hero=frame(page,12,4,652,212,C.Panel) corner(hero,12)
- local gradient=Instance.new("UIGradient",hero) gradient.Color=ColorSequence.new(Color3.fromRGB(46,69,60),Color3.fromRGB(19,27,34)) gradient.Rotation=18
- text(hero,"THE PITCH IS YOURS.",24,20,600,58,36,C.Accent,true)
- text(hero,"Choose your role, build your athlete and take control.",24,86,590,42,17,C.Muted,false)
- button(hero,selected() and "RESUME MATCH" or "PLAY HARDCORE",24,146,280,48,function() if selected() then close() else show("Positions") end end,true)
- text(hero,"8 POSITIONS PER TEAM",326,148,300,45,14,C.Text,true)
- for i,item in ipairs({{"ATHLETE","Customize your body and kit.","Athlete"},{"PLAY STYLE","Choose your specialty.","Styles"},{"CONTROLS","Learn the match mechanics.","Controls"}}) do
-  local tile=frame(page,12+(i-1)*220,228,212,157,C.Panel) corner(tile,10)
-  text(tile,item[1],14,10,185,33,17,C.Text,true)
-  text(tile,item[2],14,45,185,48,13,C.Muted,false)
-  button(tile,"OPEN",14,108,184,34,function() show(item[3]) end)
+ header.Text="SEASON 01  /  MATCH DAY" sub.Text="STRIKE  •  UNSCRIPTED FOOTBALL"
+ local hero=frame(page,12,4,652,286,C.Panel) corner(hero,5) hero.ClipsDescendants=true
+ local gradient=Instance.new("UIGradient",hero) gradient.Color=ColorSequence.new(Color3.fromRGB(30,45,67),Color3.fromRGB(105,140,190)) gradient.Rotation=18
+ local stripe=frame(hero,400,-65,6,420,C.Accent) stripe.Rotation=-17
+ local stripe2=frame(hero,415,-65,2,420,C.Accent) stripe2.Rotation=-17
+ viewport=Instance.new("ViewportFrame",hero)
+ viewport.Position=UDim2.fromOffset(350,0) viewport.Size=UDim2.fromOffset(302,286)
+ viewport.BackgroundTransparency=1 viewport.Ambient=Color3.fromRGB(175,190,215) viewport.LightColor=Color3.fromRGB(255,245,230)
+ viewport.LightDirection=Vector3.new(-1,-.7,-1)
+ Instance.new("WorldModel",viewport) viewport.CurrentCamera=Instance.new("Camera",viewport)
+ viewport.CurrentCamera.FieldOfView=38
+ text(hero,"LIVE FOOTBALL",20,15,300,24,12,C.Accent,true)
+ local headline=text(hero,"OWN THE\nPITCH.",20,40,335,108,47,C.Text,true)
+ headline.Font=Enum.Font.GothamBlack
+ text(hero,"Real physics. Real competition.\nEvery touch matters.",22,151,310,48,15,C.Muted,false)
+ button(hero,selected() and "RESUME MATCH  >" or "PLAY MATCH  >",22,220,294,48,function() if selected() then close() else show("Positions") end end,true)
+ previewAthlete()
+ for i,item in ipairs({{"MY ATHLETE","Edit your kit","Athlete"},{"PLAYING STYLES","Find your edge","Styles"},{"CONTROLS","Master the game","Controls"}}) do
+  local tile=frame(page,12+(i-1)*220,302,212,87,C.Panel) corner(tile,5)
+  text(tile,item[1],12,6,188,24,15,C.Text,true)
+  text(tile,item[2],12,30,188,19,12,C.Muted,false)
+  button(tile,"OPEN  >",12,53,188,28,function() show(item[3]) end)
  end
 end
 local function athlete()
@@ -197,25 +212,34 @@ local function help()
   text(tile,v[2],184,0,456,46,14,C.Text,false)
  end
 end
+local function comingSoon(name)
+ header.Text=name:upper() sub.Text="IN DEVELOPMENT"
+ local tile=frame(page,12,5,652,230,C.Panel) corner(tile,5)
+ text(tile,"COMING SOON",24,30,600,60,34,C.Accent,true)
+ text(tile,"This feature will be available in a future update.",24,105,600,50,18,C.Text,false)
+ button(tile,"RETURN HOME",24,170,220,40,function() show("Home") end,true)
+end
 local nav={}
 show=function(name)
  current=name clear()
+ page.Position=UDim2.fromOffset(14,84)
+ Tween:Create(page,TweenInfo.new(.24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(0,84)}):Play()
  for key,b in pairs(nav) do b.BackgroundColor3=key==name and C.Accent or C.Tile b.TextColor3=key==name and C.BG or C.Text end
- if name=="Home" then home() elseif name=="Athlete" then athlete() elseif name=="Styles" then styles() elseif name=="Positions" then positions() else help() end
+ if name=="Home" then home() elseif name=="Athlete" then athlete() elseif name=="Styles" then styles() elseif name=="Positions" then positions() elseif name=="Training" or name=="Settings" then comingSoon(name) else help() end
 end
-for i,name in ipairs({"Home","Athlete","Styles","Controls"}) do
- nav[name]=button(sidebar,name:upper(),15,110+(i-1)*51,186,42,function() show(name) end)
+for i,name in ipairs({"Home","Athlete","Styles","Controls","Training","Settings"}) do
+ nav[name]=button(sidebar,name:upper(),15,105+(i-1)*38,186,32,function() show(name) end)
 end
-button(sidebar,"BACK TO MATCH",15,330,186,42,function() if selected() then close() else show("Positions") end end,true)
+button(sidebar,"BACK TO MATCH",15,340,186,42,function() if selected() then close() else show("Positions") end end,true)
 menuButton.Activated:Connect(function() menuState(true) show("Home") end)
 CAS:BindActionAtPriority("STRIKE_MenuToggle",function(_,state)
  if state==Enum.UserInputState.Begin and not UIS:GetFocusedTextBox() then if opened then close() else menuState(true) show("Home") end end
  return Enum.ContextActionResult.Sink
-end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.Tab)
+end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.T)
 player:GetAttributeChangedSignal("STRIKE_Position"):Connect(function() if selected() then menuState(false) end end)
 player:GetAttributeChangedSignal("STRIKE_Style"):Connect(function() if opened and current=="Styles" then show("Styles") end end)
 for key in pairs(Avatar.Default) do player:GetAttributeChangedSignal("STRIKE_Avatar"..key):Connect(function() if status then status.Text="Appearance saved for this session." end end) end
-player.CharacterAdded:Connect(function() if opened and current=="Athlete" then task.delay(.3,previewAthlete) end menuState(opened or not selected()) end)
+player.CharacterAdded:Connect(function() if opened and (current=="Athlete" or current=="Home") then task.delay(.3,previewAthlete) end menuState(opened or not selected()) end)
 local function refresh()
  local cam=workspace.CurrentCamera
  if cam then scale.Scale=math.min(1,cam.ViewportSize.X/950,cam.ViewportSize.Y/550) end
@@ -239,4 +263,4 @@ player:GetAttributeChangedSignal("STRIKE_ReplayActive"):Connect(function()
 end)
 show("Home")
 menuState(true)
-print("STRIKE | CLUBHOUSE V2 ACTIVE")
+print("STRIKE | CINEMATIC MENU V1 ACTIVE")
