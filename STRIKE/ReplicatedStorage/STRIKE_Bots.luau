@@ -3,6 +3,7 @@ local Players=game:GetService("Players")
 local StarterPlayer=game:GetService("StarterPlayer")
 local Bots={}
 local Dive=require(script.Parent:WaitForChild("STRIKE_KeeperDive"))
+local Keeper=require(script.Parent:WaitForChild("STRIKE_KeeperPossession"))
 local Net=require(script.Parent:WaitForChild("STRIKE_NetGeometry"))
 local Physics=require(script.Parent:WaitForChild("STRIKE_ShotPhysics"))
 local line=Net.GoalLine
@@ -43,7 +44,19 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   self.List[team.Name..slot]=b
   self:Place(b)
  end
+ local function release(b,velocity)
+  if self.Holder~=b then return end
+  kick(b,velocity,0,nil,nil,"Release") self.Holder=nil b.Held=nil b.Punt=nil
+  b.Model:SetAttribute("STRIKE_KeeperHold",false)
+ end
+ local function catch(b,now)
+  if self.Holder or not kick(b,nil,0,nil,nil,"Catch") then return false end
+  self.Holder=b b.Held=now b.Motors=Dive.GetMotors(b.Model)
+  b.Model:SetAttribute("STRIKE_KeeperHold",true) b.Model:SetAttribute("STRIKE_CatchAt",workspace:GetServerTimeNow())
+  return true
+ end
  function self:Place(b)
+  release(b,nil)
   local s=slots[b.Slot]
   local p=Vector3.new(s[1],ground()+b.Hum.HipHeight+b.Root.Size.Y/2+.1,s[2]*b.Sign)
   b.Model:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,-b.Sign)))
@@ -63,7 +76,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     for _,slot in ipairs(order) do
      local key=team.Name..slot local b=self.List[key]
      if not active or occupied[slot] or (b and (not b.Model.Parent or b.Hum.Health<=0)) then
-      if b then b.Model:Destroy() self.List[key]=nil end
+      if b then release(b,nil) b.Model:Destroy() self.List[key]=nil end
      elseif not b then spawn(team,slot) end
     end
    end
@@ -72,6 +85,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    local root,hum=b.Root,b.Hum
    local pos=root.Position
    if phase~="Playing" then
+    release(b,nil)
     b.Dive=nil b.Plan=nil b.Roll=nil hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false)
     hum.WalkSpeed=0 hum:Move(Vector3.zero)
     continue
@@ -92,6 +106,45 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    local forward=Vector3.new(0,0,-b.Sign)
    local facing=CFrame.lookAt(pos,pos+forward)
    local right=facing.RightVector
+   if self.Holder and self.Holder~=b then continue end
+   if self.Holder==b then
+    hum.WalkSpeed=0 hum:Move(Vector3.zero)
+    if b.Dive and now-b.Dive.Start>=Dive.Duration then b.Dive=nil b.Model:SetAttribute("STRIKE_Diving",false) end
+    local offset=Keeper.HoldOffset(b.Motors)
+    if b.Dive then
+     local age=now-b.Dive.Start
+     offset=Keeper.Grip(b.Motors,Keeper.CatchPose(Dive.Pose(b.Dive.Level,b.Dive.Side,age),now-b.Held))
+    end
+    if not b.Dive and not b.Punt and now-b.Held>2.1 then
+     local best,score
+     for _,p in ipairs(b.Team:GetPlayers()) do
+      local c=p.Character local rr=c and c:FindFirstChild("HumanoidRootPart") local h=c and c:FindFirstChildOfClass("Humanoid")
+      if rr and h and h.Health>0 and (p:GetAttribute("STRIKE_Position") or "")~="" then
+       local value=(p:GetAttribute("STRIKE_PassCallUntil") or 0)>workspace:GetServerTimeNow() and 1000 or 0
+       value+=math.clamp((pos.Z-rr.Position.Z)*b.Sign,0,150)-flat(rr.Position-pos).Magnitude*.3
+       if not score or value>score then best,score=p,value end
+      end
+     end
+     local rr=best and best.Character and best.Character:FindFirstChild("HumanoidRootPart")
+     local target=rr and rr.Position+flat(rr.AssemblyLinearVelocity)*.55+forward*7 or pos+forward*65
+     target=Vector3.new(math.clamp(target.X,-70,70),ground(),math.clamp(target.Z,-line+8,line-8))
+     local delta=flat(target-pos) if delta.Magnitude<5 then delta=forward*15 end
+     local dir=delta.Unit
+     root.CFrame=CFrame.lookAt(pos,pos+dir)
+     local flight=math.clamp(delta.Magnitude/48,.65,2.8)
+     b.Punt={At=now,Velocity=dir*math.clamp(delta.Magnitude/flight,18,70)+Vector3.yAxis*math.clamp(Physics.Gravity*flight*.5,12,52),Start=offset,Direction=dir}
+     b.Model:SetAttribute("STRIKE_PuntAt",workspace:GetServerTimeNow()) b.Model:SetAttribute("STRIKE_PuntDirection",dir)
+     if best then best:SetAttribute("STRIKE_PassCallUntil",0) end
+    end
+    if b.Punt then
+     local p=b.Punt local age=now-p.At
+     root.CFrame=CFrame.lookAt(root.Position,root.Position+p.Direction)
+     offset=Keeper.BallOffset(b.Motors,age,ball.Size.X/2,p.Start)
+     ball.CFrame=root.CFrame*offset
+     if age>=Keeper.ContactTime then release(b,p.Velocity) b.NextKick=now+1.2 end
+    else ball.CFrame=root.CFrame*offset end
+    continue
+   end
    if b.Dive then
     local d=b.Dive local age=now-d.Start
     hum.WalkSpeed=0 hum:Move(Vector3.zero)
@@ -126,8 +179,8 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
       for name,hand in pairs(hands) do
        local a=(previous[name] or hand)-lastBall local z=hand-bp local delta=z-a
        local t=math.clamp(-a:Dot(delta)/math.max(delta:Dot(delta),.0001),0,1)
-       if (a+delta*t).Magnitude<=ball.Size.X/2+.85 and bp.Z*b.Sign<line then
-        if kick(b,(forward+right*d.Side*.65).Unit,.32,nil,nil) then d.Saved=true end
+       if (a+delta*t).Magnitude<=ball.Size.X/2+1.35 and bp.Z*b.Sign<line then
+        if catch(b,now) then d.Saved=true end
         break
        end
       end
@@ -142,7 +195,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    hum:MoveTo(target)
    if owner or now<b.NextKick then b.Plan=nil continue end
    if v.Z*b.Sign>3 and bp.Z*b.Sign<line and math.abs(bp.Z-pos.Z)<1.5 and math.abs(bp.X-pos.X)<1.15 and bp.Y-ground()<4.5 and b.Roll and b.Roll.Allowed then
-    if kick(b,forward,.28,nil,nil) then b.NextKick=now+1.1 b.Plan=nil continue end
+    if catch(b,now) then b.Plan=nil continue end
    end
    local toward=v.Z*b.Sign
    local t=(plane-bp.Z*b.Sign)/math.max(toward,.01)
@@ -177,7 +230,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
    else
     b.Plan=nil
     if flat(bp-pos).Magnitude<2.1 and v.Magnitude<12 and bp.Y-ground()<1.8 then
-     if kick(b,forward,.38,nil,nil) then b.NextKick=now+2 end
+     if catch(b,now) then b.Plan=nil end
     end
    end
   end
