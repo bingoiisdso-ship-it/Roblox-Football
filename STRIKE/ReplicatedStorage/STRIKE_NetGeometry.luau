@@ -112,6 +112,7 @@ function Net.Build(pitch)
   local model=Instance.new("Model")
   model.Name=sign==1 and "NorthGoalNet" or "SouthGoalNet"
   model:SetAttribute("Sign",sign)
+  model.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
   model.Parent=folder
   tags:AddTag(model,"STRIKE_CameraIgnore")
   for _,face in ipairs(Net.Faces(sign,ground)) do buildFace(model,face) end
