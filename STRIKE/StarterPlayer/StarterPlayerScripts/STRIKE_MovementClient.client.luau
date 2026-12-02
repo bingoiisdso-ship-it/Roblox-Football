@@ -965,12 +965,31 @@ local function updateRig(char, rig, dt)
 	-- lagging behind the ball.
 	--------------------------------------------------
 
-	applyBallControl(
+ local trickAt=char:GetAttribute("STRIKE_TrickAt")
+ local t=typeof(trickAt)=="number" and (workspace:GetServerTimeNow()-trickAt)/.72 or -1
+ if t>=0 and t<1 and char:GetAttribute("STRIKE_HasBall") then
+  local move=char:GetAttribute("STRIKE_Trick")
+  local side=char:GetAttribute("STRIKE_TrickSide") or 1
+  local w=math.sin(math.pi*t)
+  local function pose(name,x,y,z)
+   finalPoses[name]=(finalPoses[name] or CFrame.identity):Lerp(CFrame.Angles(math.rad(x),math.rad(y),math.rad(z)),w)
+  end
+  pose("Waist",move=="FakeShot" and -22 or 8,side*25,side*12)
+  pose("LeftShoulder",15,0,-35) pose("RightShoulder",-15,0,35)
+  if move=="Roulette" or move=="Trickster" then
+   finalPoses.Root=(finalPoses.Root or CFrame.identity)*CFrame.Angles(0,side*math.pi*2*t,0)
+  end
+  local swing=math.sin(t*math.pi*(move=="Stepover" and 4 or move=="Juggle" and 6 or 2))
+  pose("LeftHip",25+35*swing,0,-side*12) pose("RightHip",25-35*swing,0,side*12)
+  pose("LeftKnee",-35-25*math.max(0,swing),0,0) pose("RightKnee",-35-25*math.max(0,-swing),0,0)
+ else
+ 	applyBallControl(
 		char,
 		rig,
 		finalPoses,
 		dt
 	)
+ end
 
 	--------------------------------------------------
 	
