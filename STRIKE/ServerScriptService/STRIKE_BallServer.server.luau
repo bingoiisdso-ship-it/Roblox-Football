@@ -11,6 +11,7 @@ local Dive = require(
 
 
 local Keeper = require(RS:WaitForChild("STRIKE_KeeperPossession"))
+local Avatar = require(RS:WaitForChild("STRIKE_Avatar"))
 
 local Physics = require(
 	RS:WaitForChild("STRIKE_ShotPhysics")
@@ -1268,6 +1269,9 @@ local function updateShot(dt)
 		and math.abs(relative.Z)
 			<= floor.Size.Z / 2
 
+	if pitch:FindFirstChild("STRIKE_Stadium") then
+		overPitch = math.abs(ball.Position.X)<=100 and math.abs(ball.Position.Z)<=144
+	end
 	local grounded =
 		overPitch
 
@@ -1380,7 +1384,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 	dt = math.min(dt, 0.05)
 
-	if ball.Position.Y < -20 then
+	if ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>112 or math.abs(ball.Position.Z)>156 or ball.Position.Y>groundY()+85 then
 
 		releaseBall(Vector3.zero)
 		stopShotPhysics()
@@ -1390,6 +1394,8 @@ RunService.PreSimulation:Connect(function(dt)
 		ball.AssemblyAngularVelocity = Vector3.zero
 
 		table.clear(pendingVolleys)
+		table.clear(charges)
+		nextPickup = os.clock()+.65
 
 		return
 	end
@@ -1637,29 +1643,9 @@ end
 --------------------------------------------------
 
 local function paintCharacter(player, char)
-
-	local color = player.Team == blue
-
-		and Color3.fromRGB(42, 93, 225)
-
-		or Color3.fromRGB(213, 54, 61)
-
-	for _, name in ipairs({
-
-		"UpperTorso",
-		"LowerTorso",
-		"LeftUpperArm",
-		"RightUpperArm"
-
-	}) do
-
-		local part = char:FindFirstChild(name)
-
-		if part and part:IsA("BasePart") then
-
-			part.Color = color
-		end
-	end
+	local color = player:GetAttribute("STRIKE_Role")=="Goalkeeper" and Color3.fromRGB(224,174,55)
+		or player.Team == blue and Color3.fromRGB(42,93,225) or Color3.fromRGB(213,54,61)
+	Avatar.Apply(char,Avatar.Read(player),color)
 end
 
 --------------------------------------------------
@@ -1754,6 +1740,7 @@ local function setupCompetitivePlayer(player)
 	)
 
 	player:SetAttribute("STRIKE_Position", "")
+	for key,value in pairs(Avatar.Default) do player:SetAttribute("STRIKE_Avatar"..key,value) end
 	createStats(player)
 
 	local function onCharacter(char)
@@ -1936,7 +1923,7 @@ local function tackle(player)
 	if not useCooldown(
 		player,
 		"Tackle",
-		MATCH.TackleCooldown
+		MATCH.TackleCooldown * (player:GetAttribute("STRIKE_Style")=="The Wall" and .82 or 1)
 	) then
 
 		return
@@ -2085,7 +2072,7 @@ local function header(player, aim)
 	if not useCooldown(
 		player,
 		"Header",
-		MATCH.HeaderCooldown
+		MATCH.HeaderCooldown * (aerial and .80 or 1)
 	) then
 
 		return
@@ -2156,7 +2143,7 @@ local function skill(player)
 	if not useCooldown(
 		player,
 		"Skill",
-		MATCH.SkillCooldown
+		MATCH.SkillCooldown * (player:GetAttribute("STRIKE_Style")=="Jester / Skiller" and .78 or 1)
 	) then
 
 		return
@@ -3163,7 +3150,7 @@ local function changeStyle(player)
 	if not useCooldown(
 		player,
 		"Style",
-		0.35
+		12
 	) then
 
 		return
@@ -3178,7 +3165,9 @@ local function changeStyle(player)
 		current
 	) or 1
 
-	index = index % #STYLES + 1
+	repeat
+		index = index % #STYLES + 1
+	until (player:GetAttribute("STRIKE_Role")=="Goalkeeper" and (STYLES[index]=="Balanced" or STYLES[index]=="Sweeper Keeper")) or (player:GetAttribute("STRIKE_Role")~="Goalkeeper" and STYLES[index]~="Sweeper Keeper")
 
 	player:SetAttribute(
 		"STRIKE_Style",
@@ -3199,6 +3188,21 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 
+	if action == "Avatar" then
+		if not useCooldown(player,"AvatarEdit",.4) then return end
+		local data=Avatar.Validate(aim)
+		if not data then return end
+		for key,value in pairs(data) do player:SetAttribute("STRIKE_Avatar"..key,value) end
+		if player.Character then paintCharacter(player,player.Character) end
+		return
+	elseif action == "SelectStyle" then
+		if typeof(aim)~="string" or not table.find(STYLES,aim) or owner==player then return end
+		local selected=(player:GetAttribute("STRIKE_Position") or "")~=""
+		if selected and ((player:GetAttribute("STRIKE_Role")=="Goalkeeper" and aim~="Balanced" and aim~="Sweeper Keeper") or (player:GetAttribute("STRIKE_Role")~="Goalkeeper" and aim=="Sweeper Keeper")) then return end
+		if selected and not useCooldown(player,"Style",12) then return end
+		player:SetAttribute("STRIKE_Style",aim)
+		return
+	end
 	if action == "Position" then
 		if typeof(aim) ~= "string" or not slots[aim] or not player.Team then return end
 		if player:GetAttribute("STRIKE_Position") ~= "" then return end
@@ -3210,6 +3214,9 @@ actionRemote.OnServerEvent:Connect(function(
 		end
 		player:SetAttribute("STRIKE_Position", aim)
 		player:SetAttribute("STRIKE_Role", aim == "GK" and "Goalkeeper" or "Outfield")
+		if aim == "GK" and player:GetAttribute("STRIKE_Style") ~= "Sweeper Keeper" then player:SetAttribute("STRIKE_Style","Balanced") end
+		if aim ~= "GK" and player:GetAttribute("STRIKE_Style") == "Sweeper Keeper" then player:SetAttribute("STRIKE_Style","Balanced") end
+		if player.Character then paintCharacter(player,player.Character) end
 		if player.Character then player.Character:SetAttribute("STRIKE_MovementLocked", false) end
 		positionPlayer(player)
 		return
