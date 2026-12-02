@@ -36,8 +36,8 @@ local CONFIG = {
 
 	BallSize = 1.15,
 
-	PickupDistance = 2.25,
-	MaxPickupSpeed = 30,
+	PickupDistance = 3.05,
+	MaxPickupSpeed = 36,
 	PickupCooldown = 0.55,
 
 	IdleForward = 0.48,
@@ -3438,6 +3438,12 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 	if not slots[player:GetAttribute("STRIKE_Position") or ""] then return end
+	if action == "PassCall" then
+		if matchPhase=="Playing" and getCharacter(player) and owner~=player and useCooldown(player,"PassCall",2.5) then
+			player:SetAttribute("STRIKE_PassCallUntil",workspace:GetServerTimeNow()+4)
+		end
+		return
+	end
 	if action == "Role" then return end
 	if player:GetAttribute("STRIKE_Role") == "Goalkeeper" then
 		if action == "Tackle" or action == "Header" or action == "Skill" then return end
@@ -3484,12 +3490,16 @@ end)
 -- RESET BALL AND PLAYERS
 --------------------------------------------------
 
-local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwner)
+local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwner,passTarget)
  if ball:GetAttribute("STRIKE_MatchLocked") or ball.Anchored or owner~=currentOwner or os.clock()<nextPickup then return false end
  if owner and (owner.Team==b.Team or (character and character:GetAttribute("STRIKE_KeeperHold"))) then return false end
  if not owner and ball.AssemblyLinearVelocity.Magnitude>45 and b.Slot~="GK" then return false end
  if math.abs(ball.Position.X)>Rules.Touchline or math.abs(ball.Position.Z)>Rules.GoalLine then return false end
  local velocity=Physics.Launch(Vector3.new(dir.X,.08,dir.Z).Unit,power,dir,"Balanced")
+ if passTarget then
+  local distance=flat(passTarget.Position-ball.Position).Magnitude
+  velocity=dir*math.clamp(math.sqrt(2*9*distance)+5,12,34)+Vector3.new(0,.6,0)
+ end
  if owner then local old=owner releaseBall(velocity) pickupLocks[old]=os.clock()+.8 else ball.AssemblyLinearVelocity=velocity end
  ignoreShooter(b.Model)
  ball.AssemblyAngularVelocity=Physics.InitialSpin(velocity,0,power,radius,"Balanced")
@@ -3497,6 +3507,10 @@ local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwne
  ball:SetAttribute("ShotTime",shotTime) ball:SetAttribute("ShotCurve",0)
  ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
  nextPickup=os.clock()+.25
+ if passTarget then
+  local receiver=Players:GetPlayerFromCharacter(passTarget.Parent)
+  if receiver then receiver:SetAttribute("STRIKE_PassCallUntil",0) end
+ end
  return true
 end)
 local function kickoff()
@@ -3535,6 +3549,7 @@ local function kickoff()
 
 	for _, player in ipairs(Players:GetPlayers()) do
 
+		player:SetAttribute("STRIKE_PassCallUntil",0)
 		positionPlayer(player)
 	end
 
