@@ -433,6 +433,8 @@ local function possess(player, initialOffset)
 	ball:SetAttribute("ControlSide", sideOffset)
 
 	char:SetAttribute("STRIKE_HasBall", true)
+	char:SetAttribute("STRIKE_AIProtectedAt",workspace:GetServerTimeNow())
+	player:SetAttribute("STRIKE_PassCallUntil",0)
 
 	ball:SetAttribute(
 		"STRIKE_LastTouch",
