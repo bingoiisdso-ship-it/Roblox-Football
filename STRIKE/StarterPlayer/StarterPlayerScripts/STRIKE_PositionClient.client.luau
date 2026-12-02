@@ -128,8 +128,8 @@ local function athlete()
  local values={}
  local function refresh()
   values.Build.Text=Avatar.Builds[data.Build]
-  values.Skin.Text="TONE "..data.Skin values.Skin.BackgroundColor3=Avatar.Skins[data.Skin]
-  values.Boot.Text="COLOUR "..data.Boot values.Boot.BackgroundColor3=Avatar.Boots[data.Boot]
+  values.Skin.Text="TONE "..data.Skin values.Skin.BackgroundColor3=Avatar.Skins[data.Skin] values.Skin.BackgroundTransparency=.25
+  values.Boot.Text="COLOUR "..data.Boot values.Boot.BackgroundColor3=Avatar.Boots[data.Boot] values.Boot.BackgroundTransparency=.25
   values.Number.Text=string.format("%02d",data.Number)
   previewAthlete()
  end
@@ -143,18 +143,18 @@ local function athlete()
   values[key]=label
   button(page,"+",612,y+25,48,43,function() data[key]=data[key]%max+1 refresh() end)
  end
- status=text(page,"",310,350,350,22,12,C.Muted,false)
+ status=text(page,"",310,363,350,22,12,C.Muted,false)
  button(page,"APPLY ATHLETE",310,318,350,42,function() remote:FireServer("Avatar",table.clone(data)) status.Text="Applying changes..." end,true)
  refresh()
 end
 local styleList={
  {"Balanced","Reliable all-round performance."},
- {"Finesse Expert","Stronger curved shots."},
- {"Power Shot","Extra shot velocity."},
+ {"Finesse Expert","Stronger curled shots and 12% faster charging."},
+ {"Power Shot","Extra shot velocity; 8% longer charge."},
  {"Jester / Skiller","Quick touches, stronger shielding, faster skill recovery."},
  {"The Wall","Longer tackle reach and quicker recovery."},
  {"Aerial Ace","Greater header reach, power and recovery."},
- {"Sweeper Keeper","Extended save reach and higher catch-speed limit."}
+ {"Sweeper Keeper","Extended save reach, stronger catches and quicker collection."}
 }
 local function styles()
  header.Text="PLAY STYLE" sub.Text="Choose one specialty. All styles are available; no paid advantages."
