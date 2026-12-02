@@ -204,7 +204,7 @@ local function positions()
 end
 local function help()
  header.Text="MATCH CONTROLS" sub.Text="Keyboard, controller and touch controls are supported."
- local entries={{"MOVEMENT","WASD / left joystick · Shift to sprint"},{"AIM","Mouse / right-side drag · Alt toggles cursor · Scroll zoom"},{"SHOOT","Hold LMB / Shoot, release to strike · Q/E for curl"},{"OUTFIELD","F tackle · R header · Z skill"},{"GOALKEEPER","Q/E middle · Space + Q/E high · Z/C low"},{"COLLECT / CLEAR","G collect or assisted save · Hold LMB to drop-kick"},{"iPAD","Adaptive goalkeeper arrows and collect/kick button"}}
+ local entries={{"MOVEMENT","WASD / left joystick · Shift to sprint"},{"AIM","Mouse / right-side drag · Alt toggles cursor · Scroll zoom"},{"SHOOT","Hold LMB / Shoot, release to strike · Q/E for curl"},{"OUTFIELD","F tackle · R header · Z + WASD / C / X / V for tricks"},{"GOALKEEPER","Q/E middle · Space + Q/E high · Z/C low"},{"COLLECT / CLEAR","G collect or assisted save · Hold LMB to drop-kick"},{"TOUCH / GAMEPAD","Tap TRICKS for instant moves · B + stick or D-pad"}}
  for i,v in ipairs(entries) do
   local y=5+(i-1)*53
   local tile=frame(page,12,y,652,46,C.Panel) corner(tile,7)
