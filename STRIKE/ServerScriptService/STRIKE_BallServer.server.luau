@@ -1,6 +1,7 @@
 -- STRIKE | BALL ENGINE V7
 -- V6 locked possession + shooting + curves + volleys
 
+local Career=require(script.Parent:WaitForChild("STRIKE_Career"))
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,7 +23,15 @@ local Physics = require(
 local pitch = workspace:WaitForChild("STRIKE_TestGround")
 local floor = pitch:WaitForChild("Pitch")
 local ball = pitch:WaitForChild("Football")
+local touchLast,touchPrevious,touchTime,touchTeam
+local function careerTouch(p)
+ if not p or not p.Team then touchLast=nil touchPrevious=nil touchTeam=nil return end
+ if touchTeam~=p.Team then touchPrevious=nil touchLast=nil end
+ if touchLast~=p then touchPrevious=touchLast touchLast=p touchTime=os.clock() end
+ touchTeam=p.Team
+end
 local function bumpEpoch()
+ careerTouch(nil)
  ball:SetAttribute("STRIKE_BallEpoch",(ball:GetAttribute("STRIKE_BallEpoch") or 0)+1)
  Rules.ResetSample()
 end
@@ -436,10 +445,8 @@ local function possess(player, initialOffset)
 	char:SetAttribute("STRIKE_AIProtectedAt",workspace:GetServerTimeNow())
 	player:SetAttribute("STRIKE_PassCallUntil",0)
 
-	ball:SetAttribute(
-		"STRIKE_LastTouch",
-		player.UserId
-	)
+	careerTouch(player)
+ ball:SetAttribute("STRIKE_LastTouch",player.UserId)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
 	ball:SetAttribute("STRIKE_DirectThrow",false)
 
@@ -947,10 +954,8 @@ local function shoot(
 
 	lastShots[player] = now
 
-	ball:SetAttribute(
-		"STRIKE_LastTouch",
-		player.UserId
-	)
+	careerTouch(player)
+ ball:SetAttribute("STRIKE_LastTouch",player.UserId)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
 	ball:SetAttribute("STRIKE_DirectThrow",false)
 
@@ -1407,7 +1412,8 @@ RunService.PreSimulation:Connect(function(dt)
 		stopShotPhysics()
 
 		bumpEpoch()
-		ball:SetAttribute("STRIKE_LastTouch",0)
+		careerTouch(nil)
+ ball:SetAttribute("STRIKE_LastTouch",0)
 		ball:SetAttribute("STRIKE_LastTouchTeam","")
 		ball:SetAttribute("STRIKE_DirectThrow",false)
 		ball.CFrame = spawnCFrame
@@ -1620,22 +1626,12 @@ end
 -- PLAYER STATISTICS
 --------------------------------------------------
 
-local function addStat(player, name, amount)
-
-	local stats = player:FindFirstChild(
-		"leaderstats"
-	)
-
-	if not stats then return end
-
-	local value = stats:FindFirstChild(name)
-
-	if value then
-		value.Value += amount
-	end
+local function addStat(player,name,amount)
+ Career.Add(player,name,amount)
 end
 
 local function createStats(player)
+ Career.Load(player)
 
 	local stats = player:FindFirstChild(
 		"leaderstats"
@@ -1651,6 +1647,7 @@ local function createStats(player)
 	for _, name in ipairs({
 
 		"Goals",
+        "Assists",
 		"Saves",
 		"Tackles",
 		"Headers",
@@ -1928,10 +1925,8 @@ local function freeStrike(player, velocity, spin)
 	ball:SetAttribute("ShotTime", shotTime)
 	ball:SetAttribute("ShotCurve", 0)
 
-	ball:SetAttribute(
-		"STRIKE_LastTouch",
-		player.UserId
-	)
+	careerTouch(player)
+ ball:SetAttribute("STRIKE_LastTouch",player.UserId)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
 	ball:SetAttribute("STRIKE_DirectThrow",false)
 
@@ -2056,10 +2051,8 @@ local function tackle(player)
 		end
 	end
 
-	ball:SetAttribute(
-		"STRIKE_LastTouch",
-		player.UserId
-	)
+	careerTouch(player)
+ ball:SetAttribute("STRIKE_LastTouch",player.UserId)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
 	ball:SetAttribute("STRIKE_DirectThrow",false)
 
@@ -3339,7 +3332,8 @@ local function executeRestart(aim,power,now)
 	shotTime=now shotCurve=0 shotForce.Enabled=true
 	ball:SetAttribute("ShotTime",now)
 	ball:SetAttribute("ShotCurve",0)
-	ball:SetAttribute("STRIKE_LastTouch",p and p.UserId or 0)
+	careerTouch(p)
+ ball:SetAttribute("STRIKE_LastTouch",p and p.UserId or 0)
 	ball:SetAttribute("STRIKE_LastTouchTeam",r.Team.Name)
 	ball:SetAttribute("STRIKE_DirectThrow",r.Kind=="Throw-in")
 	if p then pickupLocks[p]=os.clock()+1 end
@@ -3518,7 +3512,8 @@ local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwne
   ball.AssemblyLinearVelocity=velocity ball.AssemblyAngularVelocity=Vector3.zero
   shotTime=workspace:GetServerTimeNow() shotCurve=0 shotForce.Enabled=true
   ball:SetAttribute("ShotTime",shotTime) ball:SetAttribute("ShotCurve",0)
-  ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
+  careerTouch(nil)
+ ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
   return true
  end
  if ball:GetAttribute("STRIKE_MatchLocked") or ball.Anchored or owner~=currentOwner or os.clock()<nextPickup then return false end
@@ -3537,6 +3532,7 @@ local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwne
  ball.AssemblyAngularVelocity=Physics.InitialSpin(velocity,0,power,radius,"Balanced")
  shotTime=workspace:GetServerTimeNow() shotCurve=0 shotForce.Enabled=true
  ball:SetAttribute("ShotTime",shotTime) ball:SetAttribute("ShotCurve",0)
+ careerTouch(nil)
  ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
  nextPickup=os.clock()+.12
  if passTarget then
@@ -3622,7 +3618,8 @@ local function scoreGoal(team)
 	matchState:SetAttribute("BlueScore", scoreBlue)
 	matchState:SetAttribute("RedScore", scoreRed)
 
-	local message = team.Name:upper() .. " GOAL!"
+	local scorerCard,assistCard
+ local message = team.Name:upper() .. " GOAL!"
 
 	if scorer then
 
@@ -3632,6 +3629,10 @@ local function scoreGoal(team)
 
 			addStat(scorer, "Goals", 1)
 			addStat(scorer, "XP", 50)
+ scorerCard=Career.Card(scorer)
+ if touchLast==scorer and touchPrevious and touchPrevious.Parent==Players and touchPrevious.Team==team and touchTime and os.clock()-touchTime<=15 then
+ addStat(touchPrevious,"Assists",1) assistCard=Career.Card(touchPrevious)
+ end
 
 		else
 
@@ -3646,7 +3647,7 @@ local function scoreGoal(team)
 	matchPhase="Goal"
 	pauseClock(now)
 	restartId+=1
-	replay={Id=restartId,Voters=Rules.Eligible(),SendAt=now+Rules.ReplayDelay,Sent=false,Message=message,Scorer=scorer and scorer.UserId or 0,Sign=team==blue and -1 or 1}
+	replay={ScorerCard=scorerCard,AssistCard=assistCard,Id=restartId,Voters=Rules.Eligible(),SendAt=now+Rules.ReplayDelay,Sent=false,Message=message,Scorer=scorer and scorer.UserId or 0,Sign=team==blue and -1 or 1}
 	resumeAt=now+Rules.ReplayDelay+Rules.ReplayDuration
 	matchState:SetAttribute("ReplayId",replay.Id)
 	matchState:SetAttribute("ReplayVotes",0)
@@ -3777,7 +3778,7 @@ RunService.Heartbeat:Connect(function()
 					replayRecorder:Sample(now,true)
 					local eligible={}
 					for id in pairs(replay.Voters) do table.insert(eligible,id) end
-					actionRemote:FireAllClients("ReplayStart",replay.Id,replayRecorder.Frames,replay.Scorer,replay.Sign,replay.Message,now,eligible)
+					actionRemote:FireAllClients("ReplayStart",replay.Id,replayRecorder.Frames,replay.Scorer,replay.Sign,replay.Message,now,eligible,replay.ScorerCard,replay.AssistCard)
 				end
 			end
 			local votes,total=Rules.Count(replay.Voters)
@@ -3918,7 +3919,8 @@ ball.Touched:Connect(function(part)
 	end
 	if not p or (p:GetAttribute("STRIKE_Position") or "")=="" or not p.Team then return end
 	if os.clock()<(pickupLocks[p] or 0) and ball:GetAttribute("STRIKE_LastTouch")==p.UserId then return end
-	ball:SetAttribute("STRIKE_LastTouch",p.UserId)
+	careerTouch(p)
+ ball:SetAttribute("STRIKE_LastTouch",p.UserId)
 	ball:SetAttribute("STRIKE_LastTouchTeam",p.Team.Name)
 	ball:SetAttribute("STRIKE_DirectThrow",false)
 end)
