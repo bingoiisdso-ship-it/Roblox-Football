@@ -628,7 +628,19 @@ local function updatePossession(dt)
 		return
 	end
 
-	local velocity = flat(
+	local trickAt=character:GetAttribute("STRIKE_TrickAt")
+ if typeof(trickAt)=="number" then
+  local t=(workspace:GetServerTimeNow()-trickAt)/.72
+  if t>=0 and t<1 then
+   local move=character:GetAttribute("STRIKE_Trick") local side=character:GetAttribute("STRIKE_TrickSide") or 1
+   local wave=math.sin(math.pi*t) local x,z,h=side*.45*wave,-.65,0
+   if move=="Elastico" then x=side*.85*math.sin(2*math.pi*t) elseif move=="DragBack" then z=-.65+.65*wave elseif move=="Heel" or move=="Nutmeg" then z=-.65-1.1*wave elseif move=="Rainbow" or move=="Sombrero" then h=2.6*wave z=-.65+1.15*math.sin(2*math.pi*t) elseif move=="Juggle" then h=1.25*math.abs(math.sin(3*math.pi*t)) elseif move=="Roulette" or move=="Trickster" then x=.8*math.sin(2*math.pi*t) z=-.65+.65*wave elseif move=="Stepover" then x=.32*math.sin(4*math.pi*t) elseif move=="FakeShot" then z=-.65-.4*wave end
+   local target=Vector3.new(x,-humanoid.HipHeight-root.Size.Y/2+radius+h,z)
+   controlWeld.C0=CFrame.new(controlWeld.C0.Position:Lerp(target,1-math.exp(-25*dt)))
+   return
+  end
+ end
+ local velocity = flat(
 		root.AssemblyLinearVelocity
 	)
 
@@ -1692,7 +1704,7 @@ local function positionPlayer(player)
 	local char, hrp, hum = getCharacter(player)
 
 	if not char then return end
-	for _,key in ipairs({"DiveAt","DiveLevel","DiveSide","CatchAt","PickupAt","PickupDirection","HoldUntil","PuntAt","PuntDirection","ShotAt","ActionAt","ThrowAt","RestartAt","RestartKind","RestartDirection"}) do char:SetAttribute("STRIKE_"..key,nil) end
+	for _,key in ipairs({"TrickAt","Trick","TrickSide","TrickStart","DiveAt","DiveLevel","DiveSide","CatchAt","PickupAt","PickupDirection","HoldUntil","PuntAt","PuntDirection","ShotAt","ActionAt","ThrowAt","RestartAt","RestartKind","RestartDirection"}) do char:SetAttribute("STRIKE_"..key,nil) end
 	char:SetAttribute("STRIKE_Diving",false)
 	char:SetAttribute("STRIKE_KeeperHold",false)
 	char:SetAttribute("STRIKE_HasBall",false)
@@ -2179,7 +2191,7 @@ end
 -- JESTER / SKILL MOVES
 --------------------------------------------------
 
-local function skill(player)
+local function skill(player, move)
 
 	if owner ~= player then return end
 
@@ -2208,6 +2220,13 @@ local function skill(player)
 	local now = workspace:GetServerTimeNow()
 
 	local side = sideOffset > 0 and -1 or 1
+ local moves={Stepover=true,Roulette=true,Elastico=true,Rainbow=true,Heel=true,FakeShot=true,DragBack=true,Croqueta=true,Sombrero=true,Nutmeg=true,Juggle=true,Trickster=true}
+ move=typeof(move)=="string" and moves[move] and move or "Croqueta"
+ if pendingKick or charges[player] or not controlWeld then return end
+ char:SetAttribute("STRIKE_Trick",move)
+ char:SetAttribute("STRIKE_TrickAt",now)
+ char:SetAttribute("STRIKE_TrickSide",side)
+ char:SetAttribute("STRIKE_TrickStart",controlWeld.C0.Position)
 
 	char:SetAttribute(
 
@@ -2248,7 +2267,7 @@ local function skill(player)
 	actionRemote:FireClient(
 		player,
 		"Notice",
-		expert and "JESTER!" or "QUICK TOUCH"
+		string.upper(move)
 	)
 end
 
@@ -3494,7 +3513,7 @@ actionRemote.OnServerEvent:Connect(function(
 
 	elseif action == "Skill" then
 
-		skill(player)
+		skill(player, aim)
 
 	elseif action == "Keeper" then
 		local assisted = typeof(aim) ~= "string" or aim == "Auto"
