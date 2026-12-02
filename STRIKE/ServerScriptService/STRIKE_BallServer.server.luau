@@ -1398,7 +1398,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 	dt = math.min(dt, 0.05)
 
-	if not ball:GetAttribute("STRIKE_MatchLocked") and not ball.Anchored and (ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>112 or math.abs(ball.Position.Z)>156 or ball.Position.Y>groundY()+85) then
+	if not ball:GetAttribute("STRIKE_MatchLocked") and not ball.Anchored and (ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>Rules.Touchline+32 or math.abs(ball.Position.Z)>Rules.GoalLine+32 or ball.Position.Y>groundY()+85) then
 
 		releaseBall(Vector3.zero)
 		stopShotPhysics()
@@ -3714,7 +3714,7 @@ end
 RunService.Heartbeat:Connect(function()
 
 	local now = workspace:GetServerTimeNow()
-	bots:Step(os.clock(),matchPhase,owner)
+	if matchPhase~="Playing" then bots:Step(os.clock(),matchPhase,owner) end
 
 	--------------------------------------------------
 	-- MATCH RESETS
@@ -3818,7 +3818,8 @@ RunService.Heartbeat:Connect(function()
 	end
 	local crossing=Rules.Crossing(previousBallPosition,observed,radius)
 	-- A legal save may happen before the crossing; the keeper contact test rejects contacts beyond the line.
-	local savedThisFrame=stepDives(now)
+	local savedThisFrame=false
+	if not crossing then savedThisFrame=stepDives(now) end
 	Rules.ResetSample()
 	replayRecorder:Sample(now,false)
 	if not savedThisFrame and crossing then
@@ -3832,6 +3833,8 @@ RunService.Heartbeat:Connect(function()
 	previousEpoch=ball:GetAttribute("STRIKE_BallEpoch")
 
 	if matchPhase ~= "Playing" then return end
+	bots:Step(os.clock(),matchPhase,owner)
+	previousBallPosition=ball.Position
 
 	--------------------------------------------------
 	-- Elite goalkeeper contacts are processed
