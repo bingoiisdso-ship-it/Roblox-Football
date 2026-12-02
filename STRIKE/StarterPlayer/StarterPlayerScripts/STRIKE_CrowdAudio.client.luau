@@ -19,6 +19,7 @@ for name,id in pairs(ids) do
  sounds[name]=s
 end
 task.spawn(function()
+ pcall(function() Content:PreloadAsync({sounds.Goal,sounds.Save}) end)
  pcall(function() Content:PreloadAsync(folder:GetChildren()) end)
 end)
 sounds.Idle:Play()
@@ -29,7 +30,7 @@ local function react(name,p)
  if reaction then sounds[reaction]:Stop() sounds[reaction].Volume=0 end
  reaction=name priority=p started=os.clock()
  sounds[name].TimePosition=0
- sounds[name].Volume=0
+ sounds[name].Volume=name=="Goal" and .85 or .65
  sounds[name]:Play()
 end
 local b=match:GetAttribute("BlueScore") or 0
@@ -63,6 +64,12 @@ end
 local Players=game:GetService("Players")
 for _,p in ipairs(Players:GetPlayers()) do watchPlayer(p) end
 Players.PlayerAdded:Connect(watchPlayer)
+local watchedBall=pitch:WaitForChild("Football",10) or workspace:FindFirstChild("Football")
+if watchedBall then
+ watchedBall:GetAttributeChangedSignal("STRIKE_AIHold"):Connect(function()
+ if watchedBall:GetAttribute("STRIKE_AIHold")==true then react("Save",3) end
+ end)
+end
 local attack=0
 local previous
 local lastMiss=0
@@ -86,8 +93,8 @@ Run.Heartbeat:Connect(function(dt)
  local s=sounds[reaction]
  local age=os.clock()-started
  local duration=s.TimeLength>0 and s.TimeLength or lengths[reaction]
- local envelope=math.min(1,age/.25,math.max(0,(duration-age)/1.5))
- s.Volume=.65*envelope
+ local envelope=math.min(1,age/(reaction=="Goal" and .015 or .06),math.max(0,(duration-age)/1.5))
+ s.Volume=(reaction=="Goal" and .85 or .65)*envelope
  duck=1-.88*envelope
  if age>=duration or (age>1 and s.IsLoaded and not s.IsPlaying) then
  s:Stop() s.Volume=0 reaction=nil priority=0
