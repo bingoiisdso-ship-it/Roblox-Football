@@ -2,6 +2,7 @@
 -- V6 locked possession + shooting + curves + volleys
 
 local Career=require(script.Parent:WaitForChild("STRIKE_Career"))
+local Arena=require(script.Parent:WaitForChild("STRIKE_ArenaRotation"))
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1582,6 +1583,11 @@ matchState:SetAttribute("Phase", matchPhase)
 matchState:SetAttribute("EndTime", matchEnd)
 matchState:SetAttribute("Announcement", "")
 matchState:SetAttribute("AnnouncementUntil", 0)
+matchState:SetAttribute("ArenaReady",false)
+local lobbyCenter,lobbySpawn=Arena.BuildLobby(pitch,groundY())
+local sceneryOK,sceneryError=pcall(Arena.Rotate,pitch,matchState)
+if not sceneryOK then warn("STRIKE scenery fallback",sceneryError) end
+matchState:SetAttribute("ArenaReady",true)
 
 --------------------------------------------------
 -- TEAM CREATION
@@ -1695,7 +1701,15 @@ local function positionPlayer(player)
 	char:SetAttribute("STRIKE_PuntAt",nil)
 	char:SetAttribute("STRIKE_PuntDirection",nil)
 
-	local sign = defendSign(player)
+	if (player:GetAttribute("STRIKE_Position") or "")=="" then
+ local list=Players:GetPlayers() table.sort(list,function(a,b) return a.UserId<b.UserId end)
+ local index=((table.find(list,player) or 1)-1)%25
+ local pos=lobbyCenter+Vector3.new((index%5-2)*11,hum.HipHeight+hrp.Size.Y/2+.08,(math.floor(index/5)-2)*11)
+ char:PivotTo(CFrame.new(pos))
+ hrp.AssemblyLinearVelocity=Vector3.zero hrp.AssemblyAngularVelocity=Vector3.zero
+ return
+ end
+ local sign = defendSign(player)
 
 	local teammates = player.Team
 		and player.Team:GetPlayers()
@@ -1751,6 +1765,8 @@ end
 --------------------------------------------------
 
 local function setupCompetitivePlayer(player)
+ player:SetAttribute("STRIKE_ClientReady",false)
+ player.RespawnLocation=lobbySpawn
 
 	if #blue:GetPlayers() <= #red:GetPlayers() then
 
@@ -3392,7 +3408,11 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 
-	if action == "ReplaySkip" then
+	if action == "ClientReady" then
+ player:SetAttribute("STRIKE_ClientReady",true)
+ return
+ end
+ if action == "ReplaySkip" then
 		if replay and matchPhase=="Goal" and replay.Voters[player.UserId]~=nil and aim==replay.Id then replay.Voters[player.UserId]=true end
 		return
 	elseif action == "RestartBegin" or action == "RestartRelease" or action == "RestartCancel" then
@@ -3421,6 +3441,7 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 	if action == "Position" then
+ if not player:GetAttribute("STRIKE_ClientReady") then actionRemote:FireClient(player,"Notice","STADIUM STILL LOADING") return end
 		if matchPhase~="Playing" then return end
 		if typeof(aim) ~= "string" or not slots[aim] or not player.Team then return end
 		if player:GetAttribute("STRIKE_Position") ~= "" then return end
@@ -3720,8 +3741,10 @@ local function finishMatch()
 			winner:GetPlayers()
 		) do
 
-			addStat(player, "Wins", 1)
-			addStat(player, "XP", 100)
+			if (player:GetAttribute("STRIKE_Position") or "")~="" then
+ addStat(player, "Wins", 1)
+ addStat(player, "XP", 100)
+ end
 		end
 
 		announce(
@@ -3792,7 +3815,8 @@ RunService.Heartbeat:Connect(function()
 			if replay then actionRemote:FireAllClients("ReplayEnd",replay.Id) replay=nil matchState:SetAttribute("ReplayId",0) matchState:SetAttribute("ReplayVotes",0) matchState:SetAttribute("ReplayTotal",0) end
 			resumeClock(now)
 			if matchPhase == "Finished" then
-
+ local ok,err=pcall(Arena.Rotate,pitch,matchState)
+ if not ok then warn("STRIKE scenery rotation failed",err) end
 				scoreBlue = 0
 				scoreRed = 0
 
