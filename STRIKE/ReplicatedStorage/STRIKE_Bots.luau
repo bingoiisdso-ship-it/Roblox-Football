@@ -59,6 +59,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
   if now<self.NextThink then return end
   self.NextThink=now+.12
   local nearest={}
+  local opposingNear={}
   local calls={}
   for _,p in ipairs(Players:GetPlayers()) do
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -95,6 +96,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     local aim=goal-bp
     local power=.78
     local requested=calls[b.Team]
+    local passTarget=nil
     local function clearLane(target)
      local d=flat(target-bp)
      if d.Magnitude<.1 then return false end
@@ -107,6 +109,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      return true
     end
     if requested and flat(requested.Position-bp).Magnitude>4 and flat(requested.Position-bp).Magnitude<85 and clearLane(requested.Position) then
+     passTarget=requested
      aim=requested.Position+flat(requested.AssemblyLinearVelocity)*.35-bp
      power=math.clamp(flat(aim).Magnitude/110,.15,.48)
     elseif math.abs(goal.Z-bp.Z)>65 then
@@ -129,7 +132,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      if best then aim=best-bp power=math.clamp(flat(aim).Magnitude/85,.25,.65) else power=.58 end
     end
     local dir=flat(aim)
-    if dir.Magnitude>.1 and kick(b,dir.Unit,power,owner) then b.NextKick=now+2.1 b.Model:SetAttribute("STRIKE_ShotAt",workspace:GetServerTimeNow()) end
+    if dir.Magnitude>.1 and kick(b,dir.Unit,power,owner,passTarget) then b.NextKick=now+2.1 b.Model:SetAttribute("STRIKE_ShotAt",workspace:GetServerTimeNow()) end
    end
   end
  end
