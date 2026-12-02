@@ -156,6 +156,7 @@ end
 local function inputAvailable()
 
 	return windowFocused
+		and not player:GetAttribute("STRIKE_MenuOpen")
 		and not GuiService.MenuIsOpen
 		and UIS:GetFocusedTextBox() == nil
 end
@@ -1098,7 +1099,7 @@ local function updatePower(root, camera, dt)
 
 	local power = math.clamp(
 		(os.clock() - chargeStart)
-			/ Physics.ChargeTime,
+			/ (Physics.ChargeTime * (player:GetAttribute("STRIKE_Style")=="Finesse Expert" and .88 or player:GetAttribute("STRIKE_Style")=="Power Shot" and 1.08 or 1)),
 		0, 1
 	)
 
@@ -1167,17 +1168,28 @@ RunService:BindToRenderStep(
 		dt = math.min(dt, 0.05)
 
 		local root, char, hum = getCharacter()
+		local menu = player:GetAttribute("STRIKE_MenuOpen")==true
+		gui.Enabled = not menu
+		if menu then
+			rightMouseHeld=false
+			activeTouch=nil
+			touchPosition=nil
+			if charging then cancelCharge() end
+		end
 		if UIS.TouchEnabled then
 			local keeper = player:GetAttribute("STRIKE_Role") == "Goalkeeper"
 			for _, name in ipairs({"STRIKE_StraightShot","STRIKE_LeftCurve","STRIKE_RightCurve","STRIKE_SprintAction"}) do
 				local button = CAS:GetButton(name)
-				if button then button.Visible = not keeper end
+				if button then button.Visible = not keeper and not menu and (player:GetAttribute("STRIKE_Position") or "")~="" end
 			end
 		end
 
 		local camera = workspace.CurrentCamera
 
 		if not root or not camera then
+			player:SetAttribute("STRIKE_MouseLocked",false)
+			UIS.MouseBehavior=Enum.MouseBehavior.Default
+			UIS.MouseIconEnabled=true
 
 			hideTrajectory()
 			hideLanding()
