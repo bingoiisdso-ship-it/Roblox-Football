@@ -433,6 +433,7 @@ local function possess(player, initialOffset)
 		player.UserId
 	)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
+	ball:SetAttribute("STRIKE_DirectThrow",false)
 
 	createPointer(char)
 end
@@ -940,6 +941,7 @@ local function shoot(
 		player.UserId
 	)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
+	ball:SetAttribute("STRIKE_DirectThrow",false)
 
 
 	pickupLocks[player] =
@@ -1387,7 +1389,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 	dt = math.min(dt, 0.05)
 
-	if ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>112 or math.abs(ball.Position.Z)>156 or ball.Position.Y>groundY()+85 then
+	if not ball.Anchored and (ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>112 or math.abs(ball.Position.Z)>156 or ball.Position.Y>groundY()+85) then
 
 		releaseBall(Vector3.zero)
 		stopShotPhysics()
@@ -1907,6 +1909,7 @@ local function freeStrike(player, velocity, spin)
 		player.UserId
 	)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
+	ball:SetAttribute("STRIKE_DirectThrow",false)
 
 	nextPickup = os.clock() + 0.25
 
@@ -2034,6 +2037,7 @@ local function tackle(player)
 		player.UserId
 	)
 	ball:SetAttribute("STRIKE_LastTouchTeam",player.Team and player.Team.Name or "")
+	ball:SetAttribute("STRIKE_DirectThrow",false)
 
 	nextPickup = os.clock() + 0.15
 
@@ -3162,6 +3166,7 @@ local function clearRestart()
 	if restart and restart.Taker and restart.Taker.Character then
 		restart.Taker.Character:SetAttribute("STRIKE_RestartAt",nil)
 		restart.Taker.Character:SetAttribute("STRIKE_RestartKind",nil)
+		restart.Taker.Character:SetAttribute("STRIKE_RestartDirection",nil)
 	end
 	restart=nil
 	matchState:SetAttribute("RestartKind","")
@@ -3185,8 +3190,11 @@ local function placeRestartTaker(p)
 	if r.Taker and r.Taker.Character then
 		r.Taker.Character:SetAttribute("STRIKE_RestartAt",nil)
 		r.Taker.Character:SetAttribute("STRIKE_RestartKind",nil)
+		r.Taker.Character:SetAttribute("STRIKE_RestartDirection",nil)
 	end
 	r.Taker=p
+	r.Character=p and p.Character or nil
+	r.ReadyAt=workspace:GetServerTimeNow()+.4
 	r.Charge=nil
 	matchState:SetAttribute("RestartTaker",p and p.UserId or 0)
 	if not p then return end
@@ -3199,6 +3207,7 @@ local function placeRestartTaker(p)
 	hrp.AssemblyAngularVelocity=Vector3.zero
 	char:SetAttribute("STRIKE_RestartAt",workspace:GetServerTimeNow())
 	char:SetAttribute("STRIKE_RestartKind",r.Kind)
+	char:SetAttribute("STRIKE_RestartDirection",r.Inward)
 end
 local function beginRestart(crossing,now)
 	cancelDives()
@@ -3300,6 +3309,7 @@ local function executeRestart(aim,power,now)
 	ball:SetAttribute("ShotCurve",0)
 	ball:SetAttribute("STRIKE_LastTouch",p and p.UserId or 0)
 	ball:SetAttribute("STRIKE_LastTouchTeam",r.Team.Name)
+	ball:SetAttribute("STRIKE_DirectThrow",r.Kind=="Throw-in")
 	if p then pickupLocks[p]=os.clock()+1 end
 	clearRestart()
 	previousBallPosition=ball.Position
@@ -3474,6 +3484,7 @@ local function kickoff()
 
 	ball:SetAttribute("STRIKE_LastTouch", 0)
 	ball:SetAttribute("STRIKE_LastTouchTeam","")
+	ball:SetAttribute("STRIKE_DirectThrow",false)
 
 	for _, player in ipairs(Players:GetPlayers()) do
 
@@ -3613,7 +3624,7 @@ local function checkGoal(previous, current)
 					+ MATCH.GoalHeight
 					- 0.225 - radius
 
-			if insideWidth and insideHeight then
+			if insideWidth and insideHeight and not ball:GetAttribute("STRIKE_DirectThrow") then
 
 				scoreGoal(
 					sign == -1 and blue or red
@@ -3698,7 +3709,14 @@ RunService.Heartbeat:Connect(function()
 	if matchPhase=="Restart" then
 		local r=restart
 		if not r then return end
-		if r.Taker and not getCharacter(r.Taker) then placeRestartTaker(Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")) end
+		if r.Taker and (not getCharacter(r.Taker) or r.Taker.Character~=r.Character) then placeRestartTaker(Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")) end
+		if r.Kind=="Throw-in" and r.Taker and r.Taker.Character then
+			local hrp=r.Taker.Character:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local target=hrp.CFrame*CFrame.new(0,2.25,.12)
+				ball.CFrame=ball.CFrame:Lerp(target,.18)
+			end
+		end
 		if not r.Taker and now<r.Deadline-2 then
 			local replacement=Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")
 			if replacement then placeRestartTaker(replacement) end
