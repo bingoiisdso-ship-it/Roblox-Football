@@ -565,7 +565,8 @@ local lastWidth = 0
 --------------------------------------------------
 
 RunService.RenderStepped:Connect(function()
-	gui.Enabled = not player:GetAttribute("STRIKE_MenuOpen")
+	local match=RS:FindFirstChild("STRIKE_Match")
+	gui.Enabled = not player:GetAttribute("STRIKE_MenuOpen") and (not match or match:GetAttribute("Phase")=="Playing")
 	if not gui.Enabled then cancelTouch() return end
 
 	local camera = workspace.CurrentCamera
