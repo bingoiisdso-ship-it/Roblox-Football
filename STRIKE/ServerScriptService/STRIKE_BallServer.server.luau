@@ -13,6 +13,7 @@ local Dive = require(
 local Keeper = require(RS:WaitForChild("STRIKE_KeeperPossession"))
 local Avatar = require(RS:WaitForChild("STRIKE_Avatar"))
 local Rules = require(RS:WaitForChild("STRIKE_MatchRules"))
+local Bots = require(RS:WaitForChild("STRIKE_Bots"))
 
 local Physics = require(
 	RS:WaitForChild("STRIKE_ShotPhysics")
@@ -1281,7 +1282,7 @@ local function updateShot(dt)
 			<= floor.Size.Z / 2
 
 	if pitch:FindFirstChild("STRIKE_Stadium") then
-		overPitch = math.abs(ball.Position.X)<=100 and math.abs(ball.Position.Z)<=144
+		overPitch = math.abs(ball.Position.X)<=100 and math.abs(ball.Position.Z)<=184
 	end
 	local grounded =
 		overPitch
@@ -1495,7 +1496,7 @@ local MATCH = {
 	GoalWidth = Rules.GoalHalfWidth*2,
 	GoalHeight = Rules.GoalHeight,
 
-	KeeperAreaStart = 84,
+	KeeperAreaStart = 124,
 	KeeperAreaWidth = 32,
 
 	GoalPause = 3,
@@ -1677,7 +1678,7 @@ end
 -- PLAYER POSITIONING
 --------------------------------------------------
 
-local slots = {ST={0,12}, LW={-42,20}, RW={42,20}, CM={0,42}, LB={-38,76}, CB={0,82}, RB={38,76}, GK={0,108}}
+local slots = {ST={0,12}, LW={-42,24}, RW={42,24}, CM={0,48}, LB={-38,92}, CB={0,100}, RB={38,92}, GK={0,148}}
 local function positionPlayer(player)
 
 	local char, hrp, hum = getCharacter(player)
@@ -1719,7 +1720,7 @@ local function positionPlayer(player)
 		== "Goalkeeper" then
 
 		x = 0
-		z = sign * 108
+		z = sign * 148
 	end
 
 	local slot = slots[player:GetAttribute("STRIKE_Position") or ""]
@@ -3258,7 +3259,7 @@ local function beginRestart(crossing,now)
 		else
 			kind="Goal kick"
 			team=defending
-			point=Vector3.new(math.clamp(crossing.Point.X,-15,15),groundY()+radius,sign*107)
+			point=Vector3.new(math.clamp(crossing.Point.X,-15,15),groundY()+radius,sign*147)
 			inward=Vector3.new(0,0,-sign)
 		end
 	end
@@ -3483,7 +3484,23 @@ end)
 -- RESET BALL AND PLAYERS
 --------------------------------------------------
 
+local bots=Bots.New(pitch,ball,blue,red,groundY,function(b,dir,power,currentOwner)
+ if ball:GetAttribute("STRIKE_MatchLocked") or ball.Anchored or owner~=currentOwner or os.clock()<nextPickup then return false end
+ if owner and (owner.Team==b.Team or (character and character:GetAttribute("STRIKE_KeeperHold"))) then return false end
+ if not owner and ball.AssemblyLinearVelocity.Magnitude>45 and b.Slot~="GK" then return false end
+ if math.abs(ball.Position.X)>Rules.Touchline or math.abs(ball.Position.Z)>Rules.GoalLine then return false end
+ local velocity=Physics.Launch(Vector3.new(dir.X,.08,dir.Z).Unit,power,dir,"Balanced")
+ if owner then local old=owner releaseBall(velocity) pickupLocks[old]=os.clock()+.8 else ball.AssemblyLinearVelocity=velocity end
+ ignoreShooter(b.Model)
+ ball.AssemblyAngularVelocity=Physics.InitialSpin(velocity,0,power,radius,"Balanced")
+ shotTime=workspace:GetServerTimeNow() shotCurve=0 shotForce.Enabled=true
+ ball:SetAttribute("ShotTime",shotTime) ball:SetAttribute("ShotCurve",0)
+ ball:SetAttribute("STRIKE_LastTouch",0) ball:SetAttribute("STRIKE_LastTouchTeam",b.Team.Name) ball:SetAttribute("STRIKE_DirectThrow",false)
+ nextPickup=os.clock()+.25
+ return true
+end)
 local function kickoff()
+ bots:Reset()
 	bumpEpoch()
 	clearRestart()
 	ball.Anchored=false
@@ -3677,6 +3694,7 @@ end
 RunService.Heartbeat:Connect(function()
 
 	local now = workspace:GetServerTimeNow()
+	bots:Step(os.clock(),matchPhase,owner)
 
 	--------------------------------------------------
 	-- MATCH RESETS
@@ -3699,6 +3717,7 @@ RunService.Heartbeat:Connect(function()
 			local replacement=Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")
 			if replacement then placeRestartTaker(replacement) end
 		end
+		if not r.Taker and now>=r.ReadyAt+1.5 then executeRestart(r.Inward,.40,now) return end
 		if now>=r.Deadline then executeRestart(r.Inward,.40,now) end
 		return
 	end
