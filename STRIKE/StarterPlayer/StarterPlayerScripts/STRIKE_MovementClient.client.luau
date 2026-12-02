@@ -100,6 +100,7 @@ end
 --------------------------------------------------
 
 local function setSprint(enabled)
+	if player:GetAttribute("STRIKE_MenuOpen") then enabled=false end
 
 	if sprinting == enabled then return end
 
@@ -140,6 +141,9 @@ CAS:SetPosition(
 
 UIS.WindowFocusReleased:Connect(function()
 	setSprint(false)
+end)
+player:GetAttributeChangedSignal("STRIKE_MenuOpen"):Connect(function()
+	if player:GetAttribute("STRIKE_MenuOpen") then setSprint(false) end
 end)
 
 --------------------------------------------------
