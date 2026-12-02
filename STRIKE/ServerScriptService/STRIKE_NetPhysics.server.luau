@@ -3,6 +3,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local RunService=game:GetService("RunService")
 local Net=require(RS:WaitForChild("STRIKE_NetGeometry"))
+local Rules=require(RS:WaitForChild("STRIKE_MatchRules"))
 local pitch=workspace:WaitForChild("STRIKE_TestGround")
 local ball=pitch:WaitForChild("Football")
 local floor=pitch:WaitForChild("Pitch")
@@ -28,10 +29,12 @@ local function reset()
  previous=ball.Position
 end
 ball:GetAttributeChangedSignal("Possessed"):Connect(reset)
+ball:GetAttributeChangedSignal("STRIKE_BallEpoch"):Connect(reset)
 RunService.PostSimulation:Connect(function(dt)
  if not ball.Parent or ball.Anchored or ball:GetAttribute("Possessed") then reset() return end
  dt=math.clamp(dt,1/240,1/20)
  local position=ball.Position
+ Rules.RawSample={Position=position,Epoch=ball:GetAttribute("STRIKE_BallEpoch") or 0}
  local velocity=ball.AssemblyLinearVelocity
  local radius=ball.Size.Y/2
  if (position-previous).Magnitude>25 or not goals.Parent then reset() return end
