@@ -107,6 +107,7 @@ local show
 local function home()
  header.Text="MATCH CENTRE" sub.Text="Competitive football. One position. Every touch matters."
  local hero=frame(page,12,4,652,212,C.Panel) corner(hero,12)
+ local gradient=Instance.new("UIGradient",hero) gradient.Color=ColorSequence.new(Color3.fromRGB(46,69,60),Color3.fromRGB(19,27,34)) gradient.Rotation=18
  text(hero,"THE PITCH IS YOURS.",24,20,600,58,36,C.Accent,true)
  text(hero,"Choose your role, build your athlete and take control.",24,86,590,42,17,C.Muted,false)
  button(hero,selected() and "RESUME MATCH" or "PLAY HARDCORE",24,146,280,48,function() if selected() then close() else show("Positions") end end,true)
@@ -131,17 +132,18 @@ local function athlete()
   values.Skin.Text="TONE "..data.Skin values.Skin.BackgroundColor3=Avatar.Skins[data.Skin] values.Skin.BackgroundTransparency=.25
   values.Boot.Text="COLOUR "..data.Boot values.Boot.BackgroundColor3=Avatar.Boots[data.Boot] values.Boot.BackgroundTransparency=.25
   values.Number.Text=string.format("%02d",data.Number)
+  values.Hair.Text=Avatar.Hairs[data.Hair]
   previewAthlete()
  end
- for i,entry in ipairs({{"Build","BODY BUILD",#Avatar.Builds},{"Skin","SKIN TONE",#Avatar.Skins},{"Boot","BOOTS",#Avatar.Boots},{"Number","SHIRT NUMBER",99}}) do
+ for i,entry in ipairs({{"Build","BODY BUILD",#Avatar.Builds},{"Skin","SKIN TONE",#Avatar.Skins},{"Boot","BOOTS",#Avatar.Boots},{"Number","SHIRT NUMBER",99},{"Hair","HAIRSTYLE",#Avatar.Hairs}}) do
   local key,name,max=table.unpack(entry)
-  local y=5+(i-1)*78
+  local y=5+(i-1)*61
   text(page,name,310,y,344,22,12,C.Muted,true)
-  button(page,"−",310,y+25,48,43,function() data[key]=(data[key]-2)%max+1 refresh() end)
-  local v=frame(page,364,y+25,242,43,C.Tile) corner(v,7)
-  local label=text(v,"",6,0,230,43,17,C.Text,true) label.TextXAlignment=Enum.TextXAlignment.Center
+  button(page,"−",310,y+20,48,36,function() data[key]=(data[key]-2)%max+1 refresh() end)
+  local v=frame(page,364,y+20,242,36,C.Tile) corner(v,7)
+  local label=text(v,"",6,0,230,36,17,C.Text,true) label.TextXAlignment=Enum.TextXAlignment.Center
   values[key]=label
-  button(page,"+",612,y+25,48,43,function() data[key]=data[key]%max+1 refresh() end)
+  button(page,"+",612,y+20,48,36,function() data[key]=data[key]%max+1 refresh() end)
  end
  status=text(page,"",310,363,350,22,12,C.Muted,false)
  button(page,"APPLY ATHLETE",310,318,350,42,function() remote:FireServer("Avatar",table.clone(data)) status.Text="Applying changes..." end,true)
@@ -212,7 +214,7 @@ end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.Tab)
 player:GetAttributeChangedSignal("STRIKE_Position"):Connect(function() if selected() then menuState(false) end end)
 player:GetAttributeChangedSignal("STRIKE_Style"):Connect(function() if opened and current=="Styles" then show("Styles") end end)
 for key in pairs(Avatar.Default) do player:GetAttributeChangedSignal("STRIKE_Avatar"..key):Connect(function() if status then status.Text="Appearance saved for this session." end end) end
-player.CharacterAdded:Connect(function() if opened and current=="Athlete" then task.delay(.3,previewAthlete) end if not selected() then menuState(true) end end)
+player.CharacterAdded:Connect(function() if opened and current=="Athlete" then task.delay(.3,previewAthlete) end if opened or not selected() then menuState(true) end end)
 local function refresh()
  local cam=workspace.CurrentCamera
  if cam then scale.Scale=math.min(1,cam.ViewportSize.X/950,cam.ViewportSize.Y/550) end
