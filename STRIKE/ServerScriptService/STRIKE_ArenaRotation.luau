@@ -76,7 +76,10 @@ function R.Rotate(pitch,match)
  scene.Parent=pitch if old then old:Destroy() end
  for _,v in ipairs(stadium:GetDescendants()) do
   if v:IsA("BasePart") then
-   if v.Name:find("Seat",1,true) then v.Color=p.Seat
+   if v.Name=="DistantBuilding" or v.Name=="GlassTower" or v.Name=="WindowBand" then
+    if v:GetAttribute("STRIKE_OriginalTransparency")==nil then v:SetAttribute("STRIKE_OriginalTransparency",v.Transparency) end
+    v.Transparency=(p.Mode=="City" or p.Mode=="Storm") and v:GetAttribute("STRIKE_OriginalTransparency") or 1
+   elseif v.Name:find("Seat",1,true) then v.Color=p.Seat
    elseif v.Name=="UpperSideFacade" or v.Name=="UpperEndFacade" or v.Name=="SideRearWall" or v.Name=="EndRearWall" then v.Color=p.Seat:Lerp(Color3.fromRGB(12,17,25),.4)
    elseif v.Name=="FacadeRib" or v.Name=="EndFacadeRib" then v.Color=p.Trim
    end
