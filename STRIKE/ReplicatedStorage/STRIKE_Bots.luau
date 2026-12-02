@@ -90,7 +90,8 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     end
    end
    local forward=Vector3.new(0,0,-b.Sign)
-   local right=forward:Cross(Vector3.yAxis)
+   local facing=CFrame.lookAt(pos,pos+forward)
+   local right=facing.RightVector
    if b.Dive then
     local d=b.Dive local age=now-d.Start
     hum.WalkSpeed=0 hum:Move(Vector3.zero)
@@ -99,7 +100,9 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     else
      local speed=Dive.Motion(age)*d.Profile.SideSpeed*1.18
      local current=root.AssemblyLinearVelocity
-     root.AssemblyLinearVelocity=right*d.Side*speed+forward*2+Vector3.new(0,current.Y,0)
+     root.CFrame=CFrame.lookAt(root.Position,root.Position+forward)
+     root.AssemblyAngularVelocity=Vector3.zero
+     root.AssemblyLinearVelocity=d.Direction*speed+forward*2+Vector3.new(0,current.Y,0)
      if not d.Launched and age>=Dive.LaunchTime then
       d.Launched=true root:ApplyImpulse(Vector3.yAxis*root.AssemblyMass*d.Profile.Lift)
      end
@@ -140,7 +143,13 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      if not b.Plan then b.Plan={At=now+.12+math.random()*.10,Miss=not (b.Roll and b.Roll.Allowed)} end
      if not b.Plan.Miss and t>.18 then hum:MoveTo(Vector3.new(math.clamp(predicted.X,-8,8),pos.Y,b.Sign*plane)) end
      if now>=b.Plan.At and not b.Plan.Miss and t<=.58 then
-      local lateral=(predicted-pos):Dot(right)
+      -- Predict at actual hand contact time, not at a distant fixed plane.
+      local contactTime=math.clamp(t,.10,.32)
+      local contactX=bp.X+v.X*contactTime
+      local lateral=(contactX-root.Position.X)*right.X
+      -- Never commit to a side opposite the current incoming ball when prediction is uncertain.
+      local currentLateral=(bp.X-root.Position.X)*right.X
+      if lateral*currentLateral<0 and math.abs(currentLateral)>1.25 then lateral=currentLateral end
       local height=predicted.Y-ground()
       local level=height<2.3 and "Low" or height<5.1 and "Middle" or "High"
       local side=lateral<0 and -1 or 1
@@ -148,9 +157,10 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
       if profile then
        hum.AutoRotate=false
        root.CFrame=CFrame.lookAt(pos,pos+forward)
-       b.Dive={Start=now,Level=level,Side=side,Profile=profile,Motors=Dive.GetMotors(b.Model)}
+       b.Dive={Start=now,Level=level,Side=side,Direction=right*side,Profile=profile,Motors=Dive.GetMotors(b.Model)}
        b.Model:SetAttribute("STRIKE_DiveLevel",level)
        b.Model:SetAttribute("STRIKE_DiveSide",side)
+       b.Model:SetAttribute("STRIKE_DiveTargetX",contactX)
        b.Model:SetAttribute("STRIKE_DiveAt",workspace:GetServerTimeNow())
        b.Model:SetAttribute("STRIKE_Diving",true)
        b.Plan=nil
