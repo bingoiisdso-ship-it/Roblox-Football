@@ -29,12 +29,12 @@ local C = {
 	Blue = Color3.fromRGB(48, 105, 240),
 	Red = Color3.fromRGB(235, 67, 78),
 
-	Dark = Color3.fromRGB(18, 23, 33),
+	Dark = Color3.fromRGB(12, 19, 25),
 
 	White = Color3.fromRGB(245, 247, 250),
 	Muted = Color3.fromRGB(166, 177, 195),
 
-	Gold = Color3.fromRGB(255, 219, 100)
+	Gold = Color3.fromRGB(193, 243, 87)
 }
 
 --------------------------------------------------
@@ -118,7 +118,7 @@ local scoreboard = frame(
 	gui,
 	"Scoreboard",
 
-	UDim2.fromScale(0.32, 0.075),
+	UDim2.fromScale(0.29, 0.067),
 	UDim2.fromScale(0.5, 0.018),
 
 	C.Dark
@@ -132,8 +132,8 @@ corner(scoreboard, 10)
 
 local boardSize = Instance.new("UISizeConstraint")
 
-boardSize.MinSize = Vector2.new(230, 48)
-boardSize.MaxSize = Vector2.new(350, 66)
+boardSize.MinSize = Vector2.new(200, 44)
+boardSize.MaxSize = Vector2.new(310, 60)
 
 boardSize.Parent = scoreboard
 
@@ -408,7 +408,7 @@ local function bind(
 		function(_, state)
 
 			if UIS:GetFocusedTextBox()
-				or GuiService.MenuIsOpen then
+				or GuiService.MenuIsOpen or player:GetAttribute("STRIKE_MenuOpen") then
 
 				return Enum.ContextActionResult.Pass
 			end
@@ -549,7 +549,7 @@ local function resize()
 
 			and "STYLE"
 
-			or "B: STYLE"
+			or "TAB: CLUBHOUSE"
 	end
 end
 
@@ -566,6 +566,8 @@ end
 local lastWidth = 0
 
 RunService.RenderStepped:Connect(function(dt)
+	local menu = player:GetAttribute("STRIKE_MenuOpen")==true
+	gui.Enabled = not menu
 
 	local camera = workspace.CurrentCamera
 
@@ -643,7 +645,7 @@ RunService.RenderStepped:Connect(function(dt)
 		(player.Team and player.Team.Name:upper()
 			or "")
 		.. "  •  "
-		.. role:upper()
+		.. (player:GetAttribute("STRIKE_Position") or role):upper()
 
 	accent.BackgroundColor3 =
 		player.Team and player.Team.Name == "Red"
@@ -658,8 +660,10 @@ RunService.RenderStepped:Connect(function(dt)
 
 	for _, actionName in ipairs({"STRIKE_Tackle","STRIKE_Header","STRIKE_Skill"}) do
 		local button = CAS:GetButton(actionName)
-		if button then button.Visible = role ~= "Goalkeeper" end
+		if button then button.Visible = not menu and role ~= "Goalkeeper" and (player:GetAttribute("STRIKE_Position") or "")~="" end
 	end
+	local styleButton=CAS:GetButton("STRIKE_ChangeStyle")
+	if styleButton then styleButton.Visible=false end
 	local keeperButton = CAS:GetButton(
 		"STRIKE_Keeper"
 	)
