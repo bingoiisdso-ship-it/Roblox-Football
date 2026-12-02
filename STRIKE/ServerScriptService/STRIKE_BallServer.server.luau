@@ -3731,7 +3731,9 @@ RunService.Heartbeat:Connect(function()
 				if now>=replay.SendAt then
 					replay.Sent=true
 					replayRecorder:Sample(now,true)
-					actionRemote:FireAllClients("ReplayStart",replay.Id,replayRecorder.Frames,replay.Scorer,replay.Sign,replay.Message,now)
+					local eligible={}
+					for id in pairs(replay.Voters) do table.insert(eligible,id) end
+					actionRemote:FireAllClients("ReplayStart",replay.Id,replayRecorder.Frames,replay.Scorer,replay.Sign,replay.Message,now,eligible)
 				end
 			end
 			local votes,total=Rules.Count(replay.Voters)
@@ -3855,6 +3857,21 @@ Players.PlayerRemoving:Connect(function(player)
 
 end)
 
+-- Register actual physical player deflections as last touches, not just intentional shots.
+ball.Touched:Connect(function(part)
+	if owner or ball.Anchored or ball:GetAttribute("STRIKE_MatchLocked") or matchPhase~="Playing" then return end
+	local ancestor=part
+	local p
+	while ancestor and ancestor~=workspace do
+		if ancestor:IsA("Model") then p=Players:GetPlayerFromCharacter(ancestor) if p then break end end
+		ancestor=ancestor.Parent
+	end
+	if not p or (p:GetAttribute("STRIKE_Position") or "")=="" or not p.Team then return end
+	if os.clock()<(pickupLocks[p] or 0) and ball:GetAttribute("STRIKE_LastTouch")==p.UserId then return end
+	ball:SetAttribute("STRIKE_LastTouch",p.UserId)
+	ball:SetAttribute("STRIKE_LastTouchTeam",p.Team.Name)
+	ball:SetAttribute("STRIKE_DirectThrow",false)
+end)
 ball:SetAttribute("STRIKE_MatchLocked", false)
 
 print("STRIKE | COMPETITIVE ENGINE ACTIVE")
