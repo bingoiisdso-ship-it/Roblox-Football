@@ -21,6 +21,11 @@ local Physics = require(
 local pitch = workspace:WaitForChild("STRIKE_TestGround")
 local floor = pitch:WaitForChild("Pitch")
 local ball = pitch:WaitForChild("Football")
+local function bumpEpoch()
+ ball:SetAttribute("STRIKE_BallEpoch",(ball:GetAttribute("STRIKE_BallEpoch") or 0)+1)
+ Rules.ResetSample()
+end
+bumpEpoch()
 
 --------------------------------------------------
 -- SETTINGS
@@ -1389,11 +1394,15 @@ RunService.PreSimulation:Connect(function(dt)
 
 	dt = math.min(dt, 0.05)
 
-	if not ball.Anchored and (ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>112 or math.abs(ball.Position.Z)>156 or ball.Position.Y>groundY()+85) then
+	if not ball:GetAttribute("STRIKE_MatchLocked") and not ball.Anchored and (ball.Position.Y < groundY()-14 or math.abs(ball.Position.X)>112 or math.abs(ball.Position.Z)>156 or ball.Position.Y>groundY()+85) then
 
 		releaseBall(Vector3.zero)
 		stopShotPhysics()
 
+		bumpEpoch()
+		ball:SetAttribute("STRIKE_LastTouch",0)
+		ball:SetAttribute("STRIKE_LastTouchTeam","")
+		ball:SetAttribute("STRIKE_DirectThrow",false)
 		ball.CFrame = spawnCFrame
 		ball.AssemblyLinearVelocity = Vector3.zero
 		ball.AssemblyAngularVelocity = Vector3.zero
@@ -1481,9 +1490,9 @@ local MATCH = {
 
 	Duration = 300,
 
-	GoalLine = 118,
-	GoalWidth = 26,
-	GoalHeight = 9,
+	GoalLine = Rules.GoalLine,
+	GoalWidth = Rules.GoalHalfWidth*2,
+	GoalHeight = Rules.GoalHeight,
 
 	KeeperAreaStart = 84,
 	KeeperAreaWidth = 32,
@@ -1543,6 +1552,7 @@ local matchEnd =
 
 local resumeAt = 0
 local previousBallPosition = ball.Position
+local previousEpoch=ball:GetAttribute("STRIKE_BallEpoch")
 
 local actionCooldowns = {}
 local keeperWindows = {}
@@ -1672,6 +1682,12 @@ local function positionPlayer(player)
 	local char, hrp, hum = getCharacter(player)
 
 	if not char then return end
+	for _,key in ipairs({"DiveAt","DiveLevel","DiveSide","CatchAt","PickupAt","PickupDirection","HoldUntil","PuntAt","PuntDirection","ShotAt","ActionAt","ThrowAt","RestartAt","RestartKind","RestartDirection"}) do char:SetAttribute("STRIKE_"..key,nil) end
+	char:SetAttribute("STRIKE_Diving",false)
+	char:SetAttribute("STRIKE_KeeperHold",false)
+	char:SetAttribute("STRIKE_HasBall",false)
+	char:SetAttribute("STRIKE_MovementLocked",(player:GetAttribute("STRIKE_Position") or "")=="")
+	removePointer(char)
 	char:SetAttribute("STRIKE_PuntAt",nil)
 	char:SetAttribute("STRIKE_PuntDirection",nil)
 
@@ -1772,7 +1788,7 @@ local function setupCompetitivePlayer(player)
 
 		task.defer(function()
 
-			if player.Character == char then
+			if player.Character == char and not char:GetAttribute("STRIKE_RestartAt") then
 
 				positionPlayer(player)
 			end
@@ -2299,6 +2315,7 @@ local function finishDive(player)
 	if char and char.Parent then
 
 		char:SetAttribute("STRIKE_Diving", false)
+		char:SetAttribute("STRIKE_DiveAt",nil)
 	end
 
 	if hrp and hrp.Parent then
@@ -3210,6 +3227,8 @@ local function placeRestartTaker(p)
 	char:SetAttribute("STRIKE_RestartDirection",r.Inward)
 end
 local function beginRestart(crossing,now)
+	if matchPhase~="Playing" then return end
+	bumpEpoch()
 	cancelDives()
 	if owner then releaseBall(Vector3.zero) end
 	stopShotPhysics()
@@ -3288,6 +3307,7 @@ local function executeRestart(aim,power,now)
 		velocity=Physics.Launch((direction+Vector3.new(0,math.clamp(aim.Y,.04,.62),0)).Unit,power, direction,p and p:GetAttribute("STRIKE_Style") or "Balanced")
 		ball.CFrame=CFrame.new(r.Point+r.Inward*.12)
 	end
+	bumpEpoch()
 	ball.Anchored=false
 	ball:SetAttribute("STRIKE_MatchLocked",false)
 	pcall(function() ball:SetNetworkOwner(nil) end)
@@ -3313,6 +3333,7 @@ local function executeRestart(aim,power,now)
 	if p then pickupLocks[p]=os.clock()+1 end
 	clearRestart()
 	previousBallPosition=ball.Position
+	previousEpoch=ball:GetAttribute("STRIKE_BallEpoch")
 	nextPickup=os.clock()+.32
 	replayRecorder:Clear()
 	matchPhase="Playing"
@@ -3394,6 +3415,7 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 	if action == "Position" then
+		if matchPhase=="Goal" or matchPhase=="Finished" then return end
 		if typeof(aim) ~= "string" or not slots[aim] or not player.Team then return end
 		if player:GetAttribute("STRIKE_Position") ~= "" then return end
 		for _, teammate in ipairs(player.Team:GetPlayers()) do
@@ -3459,6 +3481,7 @@ end)
 --------------------------------------------------
 
 local function kickoff()
+	bumpEpoch()
 	clearRestart()
 	ball.Anchored=false
 	replayRecorder:Clear()
@@ -3472,6 +3495,10 @@ local function kickoff()
 	table.clear(charges)
 	table.clear(keeperWindows)
 	table.clear(pickupLocks)
+	table.clear(lastShots)
+	table.clear(lastBegin)
+	table.clear(actionCooldowns)
+	keeperHoldUntil=0
 
 	ball.CFrame = CFrame.new(
 		0,
@@ -3492,6 +3519,7 @@ local function kickoff()
 	end
 
 	previousBallPosition = ball.Position
+	previousEpoch=ball:GetAttribute("STRIKE_BallEpoch")
 
 	nextPickup = os.clock() + 0.75
 end
@@ -3642,6 +3670,7 @@ end
 
 local function finishMatch()
 
+	pauseClock(workspace:GetServerTimeNow())
 	cancelDives()
 
 
@@ -3708,8 +3737,10 @@ RunService.Heartbeat:Connect(function()
 
 	if matchPhase=="Restart" then
 		local r=restart
-		if not r then return end
-		if r.Taker and (not getCharacter(r.Taker) or r.Taker.Character~=r.Character) then placeRestartTaker(Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")) end
+		if not r then
+			kickoff() resumeClock(now) matchPhase="Playing" matchState:SetAttribute("Phase","Playing") ball:SetAttribute("STRIKE_MatchLocked",false) return
+		end
+		if r.Taker and (not r.Taker.Parent or not getCharacter(r.Taker) or r.Taker.Character~=r.Character) then placeRestartTaker(Rules.Choose(r.Team,r.Point,r.Kind=="Goal kick")) end
 		if r.Kind=="Throw-in" and r.Taker and r.Taker.Character then
 			local hrp=r.Taker.Character:FindFirstChild("HumanoidRootPart")
 			if hrp then
@@ -3744,7 +3775,7 @@ RunService.Heartbeat:Connect(function()
 		nextPickup = os.clock() + 0.25
 
 		if now >= resumeAt then
-			if replay then actionRemote:FireAllClients("ReplayEnd",replay.Id) replay=nil matchState:SetAttribute("ReplayId",0) end
+			if replay then actionRemote:FireAllClients("ReplayEnd",replay.Id) replay=nil matchState:SetAttribute("ReplayId",0) matchState:SetAttribute("ReplayVotes",0) matchState:SetAttribute("ReplayTotal",0) end
 			resumeClock(now)
 			if matchPhase == "Finished" then
 
@@ -3790,27 +3821,29 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	local savedThisFrame = stepDives(now)
-	replayRecorder:Sample(now,false)
-
-	local current = ball.Position
-
-	if savedThisFrame then
-
-		previousBallPosition = current
+	local epoch=ball:GetAttribute("STRIKE_BallEpoch")
+	local raw=Rules.RawSample
+	Rules.ResetSample()
+	local current=ball.Position
+	local observed=raw and raw.Epoch==epoch and raw.Position or current
+	if previousEpoch~=epoch then
+		previousBallPosition=current
+		previousEpoch=epoch
+		observed=current
 	end
-
-	-- Ignore teleports and ball resets.
-
-	if (current-previousBallPosition).Magnitude<25 then
-		local crossing=Rules.Crossing(previousBallPosition,current,radius)
-		if crossing then
-			if crossing.Axis=="Z" then checkGoal(previousBallPosition,current) end
-			if matchPhase=="Playing" then beginRestart(crossing,now) end
+	local crossing=Rules.Crossing(previousBallPosition,observed,radius)
+	-- A legal save may happen before the crossing; the keeper contact test rejects contacts beyond the line.
+	local savedThisFrame=stepDives(now)
+	replayRecorder:Sample(now,false)
+	if not savedThisFrame and crossing then
+		if Rules.IsGoal(crossing,groundY(),radius) and not ball:GetAttribute("STRIKE_DirectThrow") then
+			scoreGoal(crossing.Sign==-1 and blue or red)
+		else
+			beginRestart(crossing,now)
 		end
 	end
-
-	previousBallPosition = current
+	previousBallPosition=ball.Position
+	previousEpoch=ball:GetAttribute("STRIKE_BallEpoch")
 
 	if matchPhase ~= "Playing" then return end
 
@@ -3872,6 +3905,16 @@ ball.Touched:Connect(function(part)
 	ball:SetAttribute("STRIKE_LastTouchTeam",p.Team.Name)
 	ball:SetAttribute("STRIKE_DirectThrow",false)
 end)
+local function watchReset(p)
+	p.CharacterRemoving:Connect(function(char)
+		charges[p]=nil pendingVolleys[p]=nil lastShots[p]=nil lastBegin[p]=nil actionCooldowns[p]=nil
+		if owner==p and character==char then releaseBall(Vector3.zero) stopShotPhysics() end
+		finishDive(p)
+		if restart and restart.Taker==p then placeRestartTaker(nil) end
+	end)
+end
+Players.PlayerAdded:Connect(watchReset)
+for _,p in ipairs(Players:GetPlayers()) do watchReset(p) end
 ball:SetAttribute("STRIKE_MatchLocked", false)
 
 print("STRIKE | COMPETITIVE ENGINE ACTIVE")
