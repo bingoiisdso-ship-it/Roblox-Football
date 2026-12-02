@@ -29,11 +29,11 @@ CAS:BindActionAtPriority("STRIKE_PassCall",function(_,input)
  if not available() or UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
  if input==Enum.UserInputState.Begin then call() end
  return Enum.ContextActionResult.Sink
-end,false,Enum.ContextActionPriority.High.Value+20,Enum.KeyCode.Tab)
+end,false,Enum.ContextActionPriority.High.Value+20,Enum.KeyCode.T)
 button.Activated:Connect(call)
 Run.RenderStepped:Connect(function()
  button.Visible=not not available()
  local active=(player:GetAttribute("STRIKE_PassCallUntil") or 0)>workspace:GetServerTimeNow()
- button.Text=active and "CALLING FOR PASS..." or os.clock()<nextCall and "PASS REQUESTED" or UIS.TouchEnabled and "PASS TO ME" or "TAB  ·  PASS TO ME"
+ button.Text=active and "CALLING FOR PASS..." or os.clock()<nextCall and "PASS REQUESTED" or UIS.TouchEnabled and "PASS TO ME" or "T  ·  PASS TO ME"
  button.BackgroundColor3=active and Color3.fromRGB(42,85,53) or Color3.fromRGB(20,29,37)
 end)
