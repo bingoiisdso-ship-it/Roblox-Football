@@ -232,6 +232,10 @@ local function refresh()
 end
 task.spawn(function() while gui.Parent do refresh() task.wait(.2) end end)
 RunService.RenderStepped:Connect(function(dt) if opened and preview and preview.Parent then preview:PivotTo(preview:GetPivot()*CFrame.Angles(0,dt*.4,0)) end end)
+player:GetAttributeChangedSignal("STRIKE_ReplayActive"):Connect(function()
+ if player:GetAttribute("STRIKE_ReplayActive") then shade.Visible=false menuButton.Visible=false
+ else shade.Visible=opened menuButton.Visible=not opened end
+end)
 show("Home")
 menuState(true)
 print("STRIKE | CLUBHOUSE V2 ACTIVE")
