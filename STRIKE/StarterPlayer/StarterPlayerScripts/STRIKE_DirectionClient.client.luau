@@ -30,7 +30,7 @@ local function setup(char)
  local wasDisabled = true
  connection = RunService.PreSimulation:Connect(function(dt)
   if player.Character ~= char or not root.Parent then return end
-  local disabled = hum.Health <= 0 or root.Anchored or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_Ragdolled") or char:GetAttribute("STRIKE_MovementLocked")
+  local disabled = player:GetAttribute("STRIKE_ReplayActive") or hum.Health <= 0 or root.Anchored or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_Ragdolled") or char:GetAttribute("STRIKE_MovementLocked")
   if disabled then align.Enabled = false wasDisabled = true return end
   hum.AutoRotate = false
   if wasDisabled then
@@ -41,6 +41,8 @@ local function setup(char)
   local camera = workspace.CurrentCamera
   local locked = player:GetAttribute("STRIKE_MouseLocked") == true and not UIS:GetFocusedTextBox()
   local desired = locked and camera and flat(camera.CFrame.LookVector) or flat(hum.MoveDirection)
+  local restartDirection=char:GetAttribute("STRIKE_RestartDirection")
+  if typeof(restartDirection)=="Vector3" then desired=flat(restartDirection) end
   local pickupDirection = char:GetAttribute("STRIKE_PickupDirection")
   if char:GetAttribute("STRIKE_PickupAt") and typeof(pickupDirection)=="Vector3" then desired=flat(pickupDirection) end
   local puntAt = char:GetAttribute("STRIKE_PuntAt")
