@@ -102,7 +102,19 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      local current=root.AssemblyLinearVelocity
      root.CFrame=CFrame.lookAt(root.Position,root.Position+forward)
      root.AssemblyAngularVelocity=Vector3.zero
-     root.AssemblyLinearVelocity=d.Direction*speed+forward*2+Vector3.new(0,current.Y,0)
+     local remaining=(d.TargetX-root.Position.X)*d.Direction.X
+     local lateralSpeed=math.min(speed,math.max(0,remaining)*12)
+     root.AssemblyLinearVelocity=d.Direction*lateralSpeed+forward*2+Vector3.new(0,current.Y,0)
+     if not d.Launched and age<Dive.LaunchTime then
+      local eta=math.clamp((plane-bp.Z*b.Sign)/math.max(v.Z*b.Sign,1),0,.6)
+      d.TargetX=math.clamp(bp.X+v.X*eta,-Net.HalfWidth,Net.HalfWidth)
+      local dx=d.TargetX-root.Position.X
+      if math.abs(dx)>.15 then
+       d.Direction=Vector3.new(math.sign(dx),0,0)
+       d.Side=d.Direction:Dot(right)<0 and -1 or 1
+       b.Model:SetAttribute("STRIKE_DiveSide",d.Side)
+      end
+     end
      if not d.Launched and age>=Dive.LaunchTime then
       d.Launched=true root:ApplyImpulse(Vector3.yAxis*root.AssemblyMass*d.Profile.Lift)
      end
@@ -143,21 +155,16 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
      if not b.Plan then b.Plan={At=now+.12+math.random()*.10,Miss=not (b.Roll and b.Roll.Allowed)} end
      if not b.Plan.Miss and t>.18 then hum:MoveTo(Vector3.new(math.clamp(predicted.X,-8,8),pos.Y,b.Sign*plane)) end
      if now>=b.Plan.At and not b.Plan.Miss and t<=.58 then
-      -- Predict at actual hand contact time, not at a distant fixed plane.
-      local contactTime=math.clamp(t,.10,.32)
-      local contactX=bp.X+v.X*contactTime
-      local lateral=(contactX-root.Position.X)*right.X
-      -- Never commit to a side opposite the current incoming ball when prediction is uncertain.
-      local currentLateral=(bp.X-root.Position.X)*right.X
-      if lateral*currentLateral<0 and math.abs(currentLateral)>1.25 then lateral=currentLateral end
+      local contactX=predicted.X
+      local lateral=contactX-root.Position.X
       local height=predicted.Y-ground()
       local level=height<2.3 and "Low" or height<5.1 and "Middle" or "High"
-      local side=lateral<0 and -1 or 1
+      local side=lateral*right.X<0 and -1 or 1
       local profile=Dive.Profiles[level]
       if profile then
        hum.AutoRotate=false
        root.CFrame=CFrame.lookAt(pos,pos+forward)
-       b.Dive={Start=now,Level=level,Side=side,Direction=right*side,Profile=profile,Motors=Dive.GetMotors(b.Model)}
+       b.Dive={Start=now,Level=level,Side=side,Direction=Vector3.new(math.sign(lateral),0,0),TargetX=contactX,Profile=profile,Motors=Dive.GetMotors(b.Model)}
        b.Model:SetAttribute("STRIKE_DiveLevel",level)
        b.Model:SetAttribute("STRIKE_DiveSide",side)
        b.Model:SetAttribute("STRIKE_DiveTargetX",contactX)
