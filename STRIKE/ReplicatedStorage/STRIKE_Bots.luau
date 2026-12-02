@@ -3,7 +3,11 @@ local Players=game:GetService("Players")
 local StarterPlayer=game:GetService("StarterPlayer")
 local Bots={}
 local Dive=require(script.Parent:WaitForChild("STRIKE_KeeperDive"))
-local slots={ST={0,12},LW={-42,24},RW={42,24},CM={0,48},LB={-38,92},CB={0,100},RB={38,92},GK={0,148}}
+local Net=require(script.Parent:WaitForChild("STRIKE_NetGeometry"))
+local Physics=require(script.Parent:WaitForChild("STRIKE_ShotPhysics"))
+local line=Net.GoalLine
+local plane=line-3.5
+local slots={ST={0,12},LW={-42,24},RW={42,24},CM={0,48},LB={-38,92},CB={0,100},RB={38,92},GK={0,plane}}
 local order={"GK"}
 local function flat(v) return Vector3.new(v.X,0,v.Z) end
 function Bots.New(pitch,ball,blue,red,ground,kick)
@@ -75,7 +79,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     if age>=Dive.Duration then
      b.Dive=nil hum.AutoRotate=true b.Model:SetAttribute("STRIKE_Diving",false) b.NextKick=now+.7
     else
-     local speed=Dive.Motion(age)*d.Profile.SideSpeed
+     local speed=Dive.Motion(age)*d.Profile.SideSpeed*1.18
      local current=root.AssemblyLinearVelocity
      root.AssemblyLinearVelocity=right*d.Side*speed+forward*2+Vector3.new(0,current.Y,0)
      if not d.Launched and age>=Dive.LaunchTime then
@@ -89,7 +93,7 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
       for name,hand in pairs(hands) do
        local a=(previous[name] or hand)-lastBall local z=hand-bp local delta=z-a
        local t=math.clamp(-a:Dot(delta)/math.max(delta:Dot(delta),.0001),0,1)
-       if (a+delta*t).Magnitude<=ball.Size.X/2+.45 and bp.Z*b.Sign<158+ball.Size.X/2 then
+       if (a+delta*t).Magnitude<=ball.Size.X/2+.85 and bp.Z*b.Sign<line then
         if kick(b,(forward+right*d.Side*.65).Unit,.32,nil,nil) then d.Saved=true end
         break
        end
@@ -98,17 +102,26 @@ function Bots.New(pitch,ball,blue,red,ground,kick)
     end
     continue
    end
-   local target=Vector3.new(math.clamp(bp.X*.25,-5,5),pos.Y,b.Sign*155)
-   hum.WalkSpeed=8
+   local target=Vector3.new(math.clamp(bp.X*.38,-7,7),pos.Y,b.Sign*plane)
+   hum.WalkSpeed=11
+   hum.AutoRotate=false
+   root.CFrame=CFrame.lookAt(pos,pos+forward)
    hum:MoveTo(target)
    if owner or now<b.NextKick then b.Plan=nil continue end
+   if v.Z*b.Sign>3 and bp.Z*b.Sign<line and math.abs(bp.Z-pos.Z)<1.5 and math.abs(bp.X-pos.X)<1.15 and bp.Y-ground()<4.5 and not (b.Plan and b.Plan.Miss) then
+    if kick(b,forward,.28,nil,nil) then b.NextKick=now+1.1 b.Plan=nil continue end
+   end
    local toward=v.Z*b.Sign
-   local t=(155-bp.Z*b.Sign)/math.max(toward,.01)
-   if toward>12 and t>.12 and t<1.1 then
-    local predicted=bp+v*t-Vector3.yAxis*21*t*t
+   local t=(plane-bp.Z*b.Sign)/math.max(toward,.01)
+   if toward>5 and t>0 and t<1.65 then
+    local predicted=bp+v*t
+    local grounded=bp.Y<=ground()+ball.Size.Y/2+.18 and math.abs(v.Y)<4
+    if not grounded then predicted-=Vector3.yAxis*(Physics.Gravity*.5*t*t) end
+    predicted=Vector3.new(predicted.X,math.max(ground()+ball.Size.Y/2,predicted.Y),predicted.Z)
     if math.abs(predicted.X)<13 and predicted.Y-ground()<9 and predicted.Y-ground()>-.5 then
-     if not b.Plan then b.Plan={At=now+.20+math.random()*.14,Miss=math.random()<.18} end
-     if now>=b.Plan.At and not b.Plan.Miss then
+     if not b.Plan then b.Plan={At=now+.12+math.random()*.10,Miss=math.random()<.12} end
+     if not b.Plan.Miss and t>.18 then hum:MoveTo(Vector3.new(math.clamp(predicted.X,-8,8),pos.Y,b.Sign*plane)) end
+     if now>=b.Plan.At and not b.Plan.Miss and t<=.58 then
       local lateral=(predicted-pos):Dot(right)
       local height=predicted.Y-ground()
       local level=height<2.3 and "Low" or height<5.1 and "Middle" or "High"
