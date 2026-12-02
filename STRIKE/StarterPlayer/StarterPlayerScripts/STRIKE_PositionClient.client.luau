@@ -1,56 +1,235 @@
--- STRIKE | Mandatory position selection
-local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local player = Players.LocalPlayer
-local remote = RS:WaitForChild("STRIKE_Actions")
-local gui = Instance.new("ScreenGui")
-gui.Name = "STRIKE_PositionSelection"
-gui.ResetOnSpawn = false
-gui.DisplayOrder = 100
-gui.Parent = player:WaitForChild("PlayerGui")
-local panel = Instance.new("Frame")
-panel.Size = UDim2.fromScale(.84,.65)
-panel.Position = UDim2.fromScale(.5,.5)
-panel.AnchorPoint = Vector2.new(.5,.5)
-panel.BackgroundColor3 = Color3.fromRGB(15,22,31)
-panel.Parent = gui
-local corner = Instance.new("UICorner",panel)
-corner.CornerRadius = UDim.new(0,12)
-local title = Instance.new("TextLabel",panel)
-title.Size = UDim2.fromScale(1,.18)
-title.BackgroundTransparency = 1
-title.Text = "HARDCORE  /  SELECT POSITION"
-title.TextColor3 = Color3.new(1,1,1)
-title.Font = Enum.Font.GothamBold
-title.TextScaled = true
-local positions = {{"ST",.5,.28},{"LW",.2,.38},{"RW",.8,.38},{"CM",.5,.49},{"LB",.2,.65},{"CB",.5,.65},{"RB",.8,.65},{"GK",.5,.85}}
-local buttons = {}
-for _, data in ipairs(positions) do
- local name = data[1]
- local b = Instance.new("TextButton",panel)
- b.AnchorPoint = Vector2.new(.5,.5)
- b.Position = UDim2.fromScale(data[2],data[3])
- b.Size = UDim2.fromScale(.23,.13)
- b.Font = Enum.Font.GothamBold
- b.TextScaled = true
- b.TextColor3 = Color3.new(1,1,1)
- Instance.new("UICorner",b)
- buttons[name] = b
- b.Activated:Connect(function()
-  if b.Active then remote:FireServer("Position",name) end
- end)
+-- STRIKE | Clubhouse UI V2
+-- Main menu, team formation, athlete preview, style selection and match controls.
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local UIS=game:GetService("UserInputService")
+local CAS=game:GetService("ContextActionService")
+local RunService=game:GetService("RunService")
+local Tween=game:GetService("TweenService")
+local player=Players.LocalPlayer
+local remote=RS:WaitForChild("STRIKE_Actions")
+local Avatar=require(RS:WaitForChild("STRIKE_Avatar"))
+local pg=player:WaitForChild("PlayerGui")
+local old=pg:FindFirstChild("STRIKE_PositionSelection")
+if old then old:Destroy() end
+local gui=Instance.new("ScreenGui")
+gui.Name="STRIKE_PositionSelection" gui.ResetOnSpawn=false gui.DisplayOrder=110 gui.Parent=pg
+local C={BG=Color3.fromRGB(12,19,25),Panel=Color3.fromRGB(22,32,41),Tile=Color3.fromRGB(34,46,55),Text=Color3.fromRGB(240,246,243),Muted=Color3.fromRGB(151,172,177),Accent=Color3.fromRGB(193,243,87)}
+local function corner(p,r) local a=Instance.new("UICorner",p) a.CornerRadius=UDim.new(0,r or 8) end
+local function frame(p,x,y,w,h,color)
+ local a=Instance.new("Frame",p) a.Position=UDim2.fromOffset(x,y) a.Size=UDim2.fromOffset(w,h) a.BackgroundColor3=color or C.Panel a.BorderSizePixel=0 return a
 end
-local function refresh()
- gui.Enabled = (player:GetAttribute("STRIKE_Position") or "") == ""
- for name,b in pairs(buttons) do
-  local taken = false
-  for _, other in ipairs(Players:GetPlayers()) do
-   if other ~= player and other.Team == player.Team and other:GetAttribute("STRIKE_Position") == name then taken = true break end
-  end
-  b.Active = not taken
-  b.Text = name .. (taken and " / TAKEN" or "")
-  b.BackgroundColor3 = taken and Color3.fromRGB(60,65,73) or Color3.fromRGB(34,110,83)
+local function text(p,value,x,y,w,h,size,color,bold)
+ local a=Instance.new("TextLabel",p) a.Position=UDim2.fromOffset(x,y) a.Size=UDim2.fromOffset(w,h) a.BackgroundTransparency=1
+ a.Text=value a.TextSize=size a.TextColor3=color or C.Text a.Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium
+ a.TextXAlignment=Enum.TextXAlignment.Left a.TextWrapped=true return a
+end
+local function button(p,value,x,y,w,h,callback,accent)
+ local a=Instance.new("TextButton",p) a.Position=UDim2.fromOffset(x,y) a.Size=UDim2.fromOffset(w,h) a.BackgroundColor3=accent and C.Accent or C.Tile
+ a.TextColor3=accent and C.BG or C.Text a.Text=value a.Font=Enum.Font.GothamBold a.TextSize=16 a.TextWrapped=true a.BorderSizePixel=0 corner(a,8)
+ a.Activated:Connect(callback)
+ return a
+end
+local shade=Instance.new("Frame",gui) shade.Size=UDim2.fromScale(1,1) shade.BackgroundColor3=C.BG shade.BackgroundTransparency=.16 shade.BorderSizePixel=0
+local base=frame(shade,0,0,920,520,C.BG)
+base.AnchorPoint=Vector2.new(.5,.5) base.Position=UDim2.fromScale(.5,.5) corner(base,14)
+local scale=Instance.new("UIScale",base)
+local stroke=Instance.new("UIStroke",base) stroke.Color=Color3.fromRGB(51,70,77) stroke.Thickness=1
+local sidebar=frame(base,0,0,216,520,C.Panel) corner(sidebar,12)
+text(sidebar,"STRIKE",22,20,180,48,39,C.Accent,true)
+text(sidebar,"UNSCRIPTED FOOTBALL",23,69,180,20,11,C.Muted,true)
+local content=frame(base,230,14,676,492,C.BG)
+content.BackgroundTransparency=1
+local header=text(content,"",12,0,630,42,28,C.Text,true)
+local sub=text(content,"",12,42,640,30,13,C.Muted,false)
+local page=frame(content,0,84,676,404,C.BG) page.BackgroundTransparency=1
+local stats=text(sidebar,"",22,423,174,75,13,C.Muted,true)
+local menuButton=button(gui,"MENU",0,0,90,34,function() end)
+menuButton.AnchorPoint=Vector2.new(1,0) menuButton.Position=UDim2.new(1,-14,0,10) menuButton.Visible=false
+local opened=true
+local current="Home"
+local data=Avatar.Read(player)
+local preview,viewport
+local status,positionButtons
+local controls
+local function getControls()
+ if controls then return controls end
+ local pm=player:WaitForChild("PlayerScripts"):FindFirstChild("PlayerModule")
+ if pm then
+  local ok,result=pcall(require,pm)
+  if ok and result and result.GetControls then controls=result:GetControls() end
+ end
+ return controls
+end
+local function menuState(value)
+ opened=value
+ player:SetAttribute("STRIKE_MenuOpen",value)
+ shade.Visible=value
+ menuButton.Visible=not value
+ local c=getControls()
+ if c then if value then c:Disable() else c:Enable() end end
+ if value then UIS.MouseBehavior=Enum.MouseBehavior.Default UIS.MouseIconEnabled=true end
+end
+local function selected() return (player:GetAttribute("STRIKE_Position") or "")~="" end
+local function close() if selected() then menuState(false) end end
+local function previewAthlete()
+ if not viewport or not viewport.Parent then return end
+ if preview then preview:Destroy() preview=nil end
+ local char=player.Character
+ if not char then return end
+ local before=char.Archivable char.Archivable=true
+ local clone=char:Clone()
+ char.Archivable=before
+ if not clone then return end
+ for _,o in ipairs(clone:GetDescendants()) do
+  if o:IsA("LuaSourceContainer") or o:IsA("Humanoid") or o:IsA("Animator") or o:IsA("AlignOrientation") or o:IsA("LinearVelocity") or o:IsA("BillboardGui") then o:Destroy() end
+ end
+ local team=player.Team and player.Team.Name=="Red" and Color3.fromRGB(213,54,61) or Color3.fromRGB(42,93,225)
+ if player:GetAttribute("STRIKE_Role")=="Goalkeeper" then team=Color3.fromRGB(224,174,55) end
+ Avatar.Apply(clone,data,team)
+ for _,p in ipairs(clone:GetDescendants()) do
+  if p:IsA("BasePart") then p.Anchored=true p.CanCollide=false end
+ end
+ local world=viewport:FindFirstChildOfClass("WorldModel")
+ clone.Parent=world
+ clone:PivotTo(CFrame.new(0,0,0))
+ local cf,sz=clone:GetBoundingBox()
+ local camera=viewport.CurrentCamera
+ camera.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,.1,-math.max(sz.Y*1.85,9)),cf.Position)
+ preview=clone
+end
+local function clear()
+ if preview then preview:Destroy() preview=nil end
+ viewport=nil status=nil positionButtons=nil
+ for _,child in ipairs(page:GetChildren()) do child:Destroy() end
+end
+local show
+local function home()
+ header.Text="MATCH CENTRE" sub.Text="Competitive football. One position. Every touch matters."
+ local hero=frame(page,12,4,652,212,C.Panel) corner(hero,12)
+ text(hero,"THE PITCH IS YOURS.",24,20,600,58,36,C.Accent,true)
+ text(hero,"Choose your role, build your athlete and take control.",24,86,590,42,17,C.Muted,false)
+ button(hero,selected() and "RESUME MATCH" or "PLAY HARDCORE",24,146,280,48,function() if selected() then close() else show("Positions") end end,true)
+ text(hero,"8 POSITIONS PER TEAM",326,148,300,45,14,C.Text,true)
+ for i,item in ipairs({{"ATHLETE","Customize your body and kit.","Athlete"},{"PLAY STYLE","Choose your specialty.","Styles"},{"CONTROLS","Learn the match mechanics.","Controls"}}) do
+  local tile=frame(page,12+(i-1)*220,228,212,157,C.Panel) corner(tile,10)
+  text(tile,item[1],14,10,185,33,17,C.Text,true)
+  text(tile,item[2],14,45,185,48,13,C.Muted,false)
+  button(tile,"OPEN",14,108,184,34,function() show(item[3]) end)
  end
 end
-player:GetAttributeChangedSignal("STRIKE_Position"):Connect(refresh)
-task.spawn(function() while gui.Parent do refresh() task.wait(.25) end end)
+local function athlete()
+ header.Text="ATHLETE LAB" sub.Text="Customize appearance without changing your hitbox or animation rig."
+ viewport=Instance.new("ViewportFrame",page)
+ viewport.Position=UDim2.fromOffset(12,5) viewport.Size=UDim2.fromOffset(282,378)
+ viewport.BackgroundColor3=C.Panel viewport.BorderSizePixel=0 viewport.Ambient=Color3.fromRGB(180,187,190) viewport.LightColor=Color3.new(1,1,1)
+ corner(viewport,12)
+ local world=Instance.new("WorldModel",viewport) local camera=Instance.new("Camera",viewport) viewport.CurrentCamera=camera
+ local values={}
+ local function refresh()
+  values.Build.Text=Avatar.Builds[data.Build]
+  values.Skin.Text="TONE "..data.Skin values.Skin.BackgroundColor3=Avatar.Skins[data.Skin]
+  values.Boot.Text="COLOUR "..data.Boot values.Boot.BackgroundColor3=Avatar.Boots[data.Boot]
+  values.Number.Text=string.format("%02d",data.Number)
+  previewAthlete()
+ end
+ for i,entry in ipairs({{"Build","BODY BUILD",#Avatar.Builds},{"Skin","SKIN TONE",#Avatar.Skins},{"Boot","BOOTS",#Avatar.Boots},{"Number","SHIRT NUMBER",99}}) do
+  local key,name,max=table.unpack(entry)
+  local y=5+(i-1)*78
+  text(page,name,310,y,344,22,12,C.Muted,true)
+  button(page,"−",310,y+25,48,43,function() data[key]=(data[key]-2)%max+1 refresh() end)
+  local v=frame(page,364,y+25,242,43,C.Tile) corner(v,7)
+  local label=text(v,"",6,0,230,43,17,C.Text,true) label.TextXAlignment=Enum.TextXAlignment.Center
+  values[key]=label
+  button(page,"+",612,y+25,48,43,function() data[key]=data[key]%max+1 refresh() end)
+ end
+ status=text(page,"",310,350,350,22,12,C.Muted,false)
+ button(page,"APPLY ATHLETE",310,318,350,42,function() remote:FireServer("Avatar",table.clone(data)) status.Text="Applying changes..." end,true)
+ refresh()
+end
+local styleList={
+ {"Balanced","Reliable all-round performance."},
+ {"Finesse Expert","Stronger curved shots."},
+ {"Power Shot","Extra shot velocity."},
+ {"Jester / Skiller","Quick touches, stronger shielding, faster skill recovery."},
+ {"The Wall","Longer tackle reach and quicker recovery."},
+ {"Aerial Ace","Greater header reach, power and recovery."},
+ {"Sweeper Keeper","Extended save reach and higher catch-speed limit."}
+}
+local function styles()
+ header.Text="PLAY STYLE" sub.Text="Choose one specialty. All styles are available; no paid advantages."
+ local currentStyle=player:GetAttribute("STRIKE_Style") or "Balanced"
+ for i,item in ipairs(styleList) do
+  local x=12+((i-1)%2)*330 local y=5+math.floor((i-1)/2)*97
+  local tile=frame(page,x,y,320,88,C.Panel) corner(tile,9)
+  text(tile,item[1],12,7,294,22,16,C.Text,true)
+  text(tile,item[2],12,30,205,50,12,C.Muted,false)
+  local allowed=not selected() or (player:GetAttribute("STRIKE_Role")=="Goalkeeper" and (item[1]=="Balanced" or item[1]=="Sweeper Keeper")) or (player:GetAttribute("STRIKE_Role")~="Goalkeeper" and item[1]~="Sweeper Keeper")
+  local b=button(tile,currentStyle==item[1] and "ACTIVE" or allowed and "SELECT" or "ROLE",222,42,88,34,function() if allowed then remote:FireServer("SelectStyle",item[1]) end end,currentStyle==item[1])
+  if not allowed then b.Active=false b.TextColor3=C.Muted end
+ end
+end
+local function positions()
+ header.Text="SELECT POSITION" sub.Text="Your team: "..(player.Team and player.Team.Name:upper() or "ASSIGNING").."  /  One player per position."
+ local pitch=frame(page,12,5,652,378,Color3.fromRGB(30,78,57)) corner(pitch,12)
+ local box=frame(pitch,22,20,608,338,Color3.fromRGB(47,99,72))
+ local edge=Instance.new("UIStroke",box) edge.Color=Color3.fromRGB(151,198,166) edge.Thickness=1
+ local line=frame(box,0,168,608,1,edge.Color)
+ local circle=frame(box,264,129,80,80,box.BackgroundColor3) circle.BackgroundTransparency=1 corner(circle,40)
+ local cs=Instance.new("UIStroke",circle) cs.Color=edge.Color cs.Thickness=1
+ positionButtons={}
+ for _,v in ipairs({{"ST",304,42},{"LW",115,92},{"RW",493,92},{"CM",304,157},{"LB",115,238},{"CB",304,238},{"RB",493,238},{"GK",304,298}}) do
+  local name=v[1]
+  local b=button(box,name,v[2]-56,v[3]-20,112,40,function() remote:FireServer("Position",name) end)
+  positionButtons[name]=b
+ end
+end
+local function help()
+ header.Text="MATCH CONTROLS" sub.Text="Keyboard, controller and touch controls are supported."
+ local entries={{"MOVEMENT","WASD / left joystick · Shift to sprint"},{"AIM","Mouse / right-side drag · Alt toggles cursor · Scroll zoom"},{"SHOOT","Hold LMB / Shoot, release to strike · Q/E for curl"},{"OUTFIELD","F tackle · R header · Z skill"},{"GOALKEEPER","Q/E middle · Space + Q/E high · Z/C low"},{"COLLECT / CLEAR","G collect or assisted save · Hold LMB to drop-kick"},{"iPAD","Adaptive goalkeeper arrows and collect/kick button"}}
+ for i,v in ipairs(entries) do
+  local y=5+(i-1)*53
+  local tile=frame(page,12,y,652,46,C.Panel) corner(tile,7)
+  text(tile,v[1],12,0,170,46,12,C.Accent,true)
+  text(tile,v[2],184,0,456,46,14,C.Text,false)
+ end
+end
+local nav={}
+show=function(name)
+ current=name clear()
+ for key,b in pairs(nav) do b.BackgroundColor3=key==name and C.Accent or C.Tile b.TextColor3=key==name and C.BG or C.Text end
+ if name=="Home" then home() elseif name=="Athlete" then athlete() elseif name=="Styles" then styles() elseif name=="Positions" then positions() else help() end
+end
+for i,name in ipairs({"Home","Athlete","Styles","Controls"}) do
+ nav[name]=button(sidebar,name:upper(),15,110+(i-1)*51,186,42,function() show(name) end)
+end
+button(sidebar,"BACK TO MATCH",15,330,186,42,function() if selected() then close() else show("Positions") end end,true)
+menuButton.Activated:Connect(function() menuState(true) show("Home") end)
+CAS:BindActionAtPriority("STRIKE_MenuToggle",function(_,state)
+ if state==Enum.UserInputState.Begin and not UIS:GetFocusedTextBox() then if opened then close() else menuState(true) show("Home") end end
+ return Enum.ContextActionResult.Sink
+end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.Tab)
+player:GetAttributeChangedSignal("STRIKE_Position"):Connect(function() if selected() then menuState(false) end end)
+player:GetAttributeChangedSignal("STRIKE_Style"):Connect(function() if opened and current=="Styles" then show("Styles") end end)
+for key in pairs(Avatar.Default) do player:GetAttributeChangedSignal("STRIKE_Avatar"..key):Connect(function() if status then status.Text="Appearance saved for this session." end end) end
+player.CharacterAdded:Connect(function() if opened and current=="Athlete" then task.delay(.3,previewAthlete) end if not selected() then menuState(true) end end)
+local function refresh()
+ local cam=workspace.CurrentCamera
+ if cam then scale.Scale=math.min(1,cam.ViewportSize.X/950,cam.ViewportSize.Y/550) end
+ local ls=player:FindFirstChild("leaderstats")
+ local xp=ls and ls:FindFirstChild("XP")
+ local wins=ls and ls:FindFirstChild("Wins")
+ stats.Text=string.format("LEVEL %02d  /  %d XP\n%d WINS\n%s",1+math.floor((xp and xp.Value or 0)/100),xp and xp.Value or 0,wins and wins.Value or 0,player:GetAttribute("STRIKE_Style") or "Balanced")
+ if positionButtons then
+  for name,b in pairs(positionButtons) do
+   local taken=false
+   for _,p in ipairs(Players:GetPlayers()) do if p~=player and p.Team==player.Team and p:GetAttribute("STRIKE_Position")==name then taken=true break end end
+   b.Text=taken and name.." · TAKEN" or name b.Active=not taken b.BackgroundColor3=taken and C.Tile or C.Accent b.TextColor3=taken and C.Muted or C.BG
+  end
+ end
+end
+task.spawn(function() while gui.Parent do refresh() task.wait(.2) end end)
+RunService.RenderStepped:Connect(function(dt) if opened and preview and preview.Parent then preview:PivotTo(preview:GetPivot()*CFrame.Angles(0,dt*.4,0)) end end)
+show("Home")
+menuState(true)
+print("STRIKE | CLUBHOUSE V2 ACTIVE")
