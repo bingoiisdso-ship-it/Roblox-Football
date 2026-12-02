@@ -50,6 +50,7 @@ local fill=Instance.new("Frame",track) fill.BackgroundColor3=accent fill.BorderS
 local touch=button(gui,"HOLD TO KICK",UDim2.fromOffset(128,55),UDim2.new(1,-18,.74,0))
 touch.AnchorPoint=Vector2.new(1,1) touch.Visible=false
 local replay
+local endedId=0
 local voted=false
 local chargeAt
 local activeTouch
@@ -101,7 +102,8 @@ local function hideLive(r,object)
 end
 local function finishReplay()
  local r=replay
- if not r then return end
+ if not r then player:SetAttribute("STRIKE_ReplayActive",false) return end
+ endedId=math.max(endedId,r.Id)
  replay=nil
  for o,v in pairs(r.Hidden) do if o.Parent then o.LocalTransparencyModifier=v end end
  for o,v in pairs(r.Guis) do if o.Parent then o.Enabled=v end end
@@ -111,6 +113,7 @@ local function finishReplay()
  table.clear(history)
 end
 local function startReplay(id,frames,scorer,sign,message,at,eligible)
+ if id<=endedId then return end
  finishReplay()
  if type(frames)~="table" or #frames<2 then return end
  local folder=Instance.new("Folder",workspace) folder.Name="STRIKE_LocalReplay"
@@ -118,6 +121,7 @@ local function startReplay(id,frames,scorer,sign,message,at,eligible)
  replay=r voted=false
  r.CanVote=type(eligible)=="table" and table.find(eligible,player.UserId)~=nil
  local ghostBall=ball:Clone()
+ if not ghostBall then finishReplay() return end
  ghostBall:ClearAllChildren() ghostBall.Anchored=true ghostBall.CanCollide=false ghostBall.CanTouch=false ghostBall.CanQuery=false
  ghostBall.LocalTransparencyModifier=0 ghostBall.Parent=folder r.Ball=ghostBall
  hideLive(r,ball)
@@ -148,7 +152,10 @@ local function startReplay(id,frames,scorer,sign,message,at,eligible)
 end
 remote.OnClientEvent:Connect(function(action,...)
  if action=="ReplayStart" then startReplay(...)
- elseif action=="ReplayEnd" then finishReplay() end
+ elseif action=="ReplayEnd" then
+  local id=... endedId=math.max(endedId,tonumber(id) or 0)
+  if replay and replay.Id==id then finishReplay() end
+ end
 end)
 local function vote()
  if not replay or voted or not replay.CanVote then return end
@@ -195,7 +202,9 @@ UIS.InputEnded:Connect(function(input)
 end)
 UIS.WindowFocusReleased:Connect(cancel)
 player.CharacterRemoving:Connect(cancel)
+player.CharacterAdded:Connect(function() cancel() if not replay then table.clear(history) end end)
 state:GetAttributeChangedSignal("RestartId"):Connect(cancel)
+state:GetAttributeChangedSignal("RestartTaker"):Connect(cancel)
 state:GetAttributeChangedSignal("Phase"):Connect(function()
  if state:GetAttribute("Phase")~="Goal" then finishReplay() end
  if state:GetAttribute("Phase")~="Restart" then cancel() end
@@ -220,6 +229,7 @@ Run:BindToRenderStep("STRIKE_BroadcastCamera",Enum.RenderPriority.Camera.Value+2
  end
  if not replay and (phase=="Playing" or phase=="Goal") then record(now) end
  local r=replay
+ if r and (now-r.Started>Rules.ReplayDuration+1 or (phase~="Goal" and now-r.Started>.5)) then finishReplay() r=nil end
  if r then
   for _,p in ipairs(Players:GetPlayers()) do
    if p.Character then for _,o in ipairs(p.Character:GetDescendants()) do hideLive(r,o) end end
