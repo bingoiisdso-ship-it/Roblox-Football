@@ -42,7 +42,11 @@ RunService.Heartbeat:Connect(function(dt)
  for player,state in pairs(states) do
   local char,hum=state.Char,state.Hum
   if player.Character~=char or not hum.Parent or hum.Health<=0 then continue end
-  local locked=char:GetAttribute("STRIKE_MovementLocked") or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_Ragdolled") or char:GetAttribute("STRIKE_PickupAt") ~= nil
+  local match=RS:FindFirstChild("STRIKE_Match")
+  local phase=match and match:GetAttribute("Phase")
+  local throwAt=char:GetAttribute("STRIKE_ThrowAt")
+  local throwing=typeof(throwAt)=="number" and workspace:GetServerTimeNow()-throwAt<.55
+  local locked=phase=="Goal" or phase=="Finished" or char:GetAttribute("STRIKE_RestartAt")~=nil or throwing or char:GetAttribute("STRIKE_MovementLocked") or char:GetAttribute("STRIKE_Diving") or char:GetAttribute("STRIKE_Ragdolled") or char:GetAttribute("STRIKE_PickupAt") ~= nil
   local puntAt=char:GetAttribute("STRIKE_PuntAt")
   local punting=typeof(puntAt)=="number" and workspace:GetServerTimeNow()-puntAt<.84
   local holding=char:GetAttribute("STRIKE_KeeperHold")==true
