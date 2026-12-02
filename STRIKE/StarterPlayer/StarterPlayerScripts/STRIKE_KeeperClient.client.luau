@@ -36,7 +36,7 @@ end
 
 local C = {
 
-	Dark = Color3.fromRGB(19, 24, 34),
+	Dark = Color3.fromRGB(12, 19, 25),
 
 	Key = Color3.fromRGB(51, 61, 79),
 
@@ -46,7 +46,7 @@ local C = {
 
 	Blue = Color3.fromRGB(105, 159, 255),
 
-	Gold = Color3.fromRGB(255, 209, 91)
+	Gold = Color3.fromRGB(193, 243, 87)
 }
 
 local gui = Instance.new("ScreenGui")
@@ -301,7 +301,7 @@ end
 
 local function requestDive(diveName)
 
-	if not isKeeper() then return end
+	if not isKeeper() or player:GetAttribute("STRIKE_MenuOpen") then return end
 
 	if UIS:GetFocusedTextBox()
 		or GuiService.MenuIsOpen then
@@ -330,7 +330,7 @@ local diveBindings = {
 }
 local captured = {}
 local function available()
-	return isKeeper() and not UIS:GetFocusedTextBox() and not GuiService.MenuIsOpen
+	return isKeeper() and not player:GetAttribute("STRIKE_MenuOpen") and not UIS:GetFocusedTextBox() and not GuiService.MenuIsOpen
 end
 UIS.WindowFocusReleased:Connect(function() table.clear(captured) end)
 player.CharacterAdded:Connect(function() table.clear(captured) end)
@@ -565,6 +565,8 @@ local lastWidth = 0
 --------------------------------------------------
 
 RunService.RenderStepped:Connect(function()
+	gui.Enabled = not player:GetAttribute("STRIKE_MenuOpen")
+	if not gui.Enabled then cancelTouch() return end
 
 	local camera = workspace.CurrentCamera
 
