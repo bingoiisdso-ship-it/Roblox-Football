@@ -470,19 +470,7 @@ bind(
 	Enum.KeyCode.ButtonY
 )
 
-bind(
-
-	"STRIKE_Skill",
-
-	"Skill",
-
-	"SKILL",
-
-	UDim2.fromScale(0.61, 0.75),
-
-	Enum.KeyCode.Z,
-	Enum.KeyCode.ButtonB
-)
+-- Skill input is owned by STRIKE_Tricks V2.
 
 bind(
 
@@ -549,7 +537,7 @@ local function resize()
 
 			and "STYLE"
 
-			or "TAB: CLUBHOUSE"
+			or "M: CLUBHOUSE"
 	end
 end
 
@@ -659,7 +647,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- GOALKEEPER MOBILE BUTTON
 	--------------------------------------------------
 
-	for _, actionName in ipairs({"STRIKE_Tackle","STRIKE_Header","STRIKE_Skill"}) do
+	for _, actionName in ipairs({"STRIKE_Tackle","STRIKE_Header"}) do
 		local button = CAS:GetButton(actionName)
 		if button then button.Visible = not menu and phase=="Playing" and role ~= "Goalkeeper" and (player:GetAttribute("STRIKE_Position") or "")~="" end
 	end
