@@ -449,6 +449,7 @@ end
 --------------------------------------------------
 
 local function findPlayer()
+	if math.abs(ball.Position.X)>=Rules.Touchline+radius or math.abs(ball.Position.Z)>=Rules.GoalLine+radius then return end
 
 	local now = os.clock()
 
@@ -2715,6 +2716,8 @@ end
 local function attemptSave(player, state, hands)
 
 	if owner or state.Saved then return false end
+	local raw=Rules.RawSample
+	if raw and raw.Epoch==ball:GetAttribute("STRIKE_BallEpoch") and math.abs(raw.Position.Z)>=Rules.GoalLine+radius and math.abs(ball.Position.Z)<Rules.GoalLine+radius then return false end
 
 	local hrp = state.Root
 	local char = state.Character
@@ -3394,7 +3397,7 @@ actionRemote.OnServerEvent:Connect(function(
 		if matchPhase~="Restart" or not r or r.Taker~=player or not getCharacter(player) then return end
 		if action=="RestartCancel" then r.Charge=nil return end
 		local now=workspace:GetServerTimeNow()
-		if now<r.ReadyAt then return end
+		if now<r.ReadyAt and action~="RestartBegin" then return end
 		if action=="RestartBegin" then if not r.Charge then r.Charge=now end
 		elseif r.Charge and validAim(aim) then executeRestart(aim.Unit,math.clamp((now-r.Charge)/Physics.ChargeTime,.12,1),now) end
 		return
@@ -3415,7 +3418,7 @@ actionRemote.OnServerEvent:Connect(function(
 		return
 	end
 	if action == "Position" then
-		if matchPhase=="Goal" or matchPhase=="Finished" then return end
+		if matchPhase~="Playing" then return end
 		if typeof(aim) ~= "string" or not slots[aim] or not player.Team then return end
 		if player:GetAttribute("STRIKE_Position") ~= "" then return end
 		for _, teammate in ipairs(player.Team:GetPlayers()) do
@@ -3609,62 +3612,6 @@ end
 -- Detects fast shots between physics frames.
 --------------------------------------------------
 
-local function checkGoal(previous, current)
-
-	for _, sign in ipairs({-1, 1}) do
-
-		local plane =
-			(MATCH.GoalLine + radius) * sign
-
-		local before =
-			(previous.Z - plane) * sign
-
-		local after =
-			(current.Z - plane) * sign
-
-		if before < 0 and after >= 0 then
-
-			local difference =
-				current.Z - previous.Z
-
-			if math.abs(difference) < 0.0001 then
-
-				continue
-			end
-
-			local t =
-				(plane - previous.Z)
-				/ difference
-
-			local crossing =
-				previous:Lerp(current, t)
-
-			local insideWidth =
-				math.abs(crossing.X)
-
-				<= MATCH.GoalWidth / 2
-					- 0.225 - radius
-
-			local insideHeight =
-				crossing.Y >= groundY() + radius - 0.15
-
-				and crossing.Y <= groundY()
-					+ MATCH.GoalHeight
-					- 0.225 - radius
-
-			if insideWidth and insideHeight and not ball:GetAttribute("STRIKE_DirectThrow") then
-
-				scoreGoal(
-					sign == -1 and blue or red
-				)
-
-				return
-			end
-		end
-	end
-end
-
---------------------------------------------------
 -- FULL TIME
 --------------------------------------------------
 
@@ -3823,7 +3770,6 @@ RunService.Heartbeat:Connect(function()
 
 	local epoch=ball:GetAttribute("STRIKE_BallEpoch")
 	local raw=Rules.RawSample
-	Rules.ResetSample()
 	local current=ball.Position
 	local observed=raw and raw.Epoch==epoch and raw.Position or current
 	if previousEpoch~=epoch then
@@ -3834,6 +3780,7 @@ RunService.Heartbeat:Connect(function()
 	local crossing=Rules.Crossing(previousBallPosition,observed,radius)
 	-- A legal save may happen before the crossing; the keeper contact test rejects contacts beyond the line.
 	local savedThisFrame=stepDives(now)
+	Rules.ResetSample()
 	replayRecorder:Sample(now,false)
 	if not savedThisFrame and crossing then
 		if Rules.IsGoal(crossing,groundY(),radius) and not ball:GetAttribute("STRIKE_DirectThrow") then
@@ -3887,6 +3834,7 @@ Players.PlayerRemoving:Connect(function(player)
 	actionCooldowns[player] = nil
 	finishDive(player)
 	if restart and restart.Taker==player then placeRestartTaker(nil) end
+	if replay then replay.Voters[player.UserId]=nil end
 
 end)
 
