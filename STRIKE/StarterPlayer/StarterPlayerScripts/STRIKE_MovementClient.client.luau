@@ -1480,6 +1480,7 @@ end)
 
 RunService.RenderStepped:Connect(function(dt)
 
+	if player:GetAttribute("STRIKE_ReplayActive") then return end
 	local camera = workspace.CurrentCamera
 	local char = player.Character
 
